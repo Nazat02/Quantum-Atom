@@ -138,8 +138,8 @@ if(q)on=q==='on';
 if(on){d.removeAttribute('data-glass');d.removeAttribute('data-lux');d.setAttribute('data-lux-tone',T);d.setAttribute('data-theme-elegant','on');}
 })();
 </script>
-<style id="qa-eg-hold">/* Elegant first-paint hold: the Elegant CSS of this page is parsed late, so without this the default look paints first. */html.eg-boot{background:#000}html.eg-boot body{opacity:0 !important}</style>
-<script id="qa-eg-hold-js">(function(){var d=document.documentElement;if(d.getAttribute('data-theme-elegant')!=='on')return;d.classList.add('eg-boot');window.__qaEgRelease=function(){d.classList.remove('eg-boot');};setTimeout(window.__qaEgRelease,2500);})();</script>
+<style id="qa-eg-hold">/* Elegant first-paint hold: the Elegant CSS of this page is parsed late, so without this the default look paints first. */html.eg-boot{background:#000}html.eg-boot body{opacity:0 !important}/* Elegant palette defined up front, so nothing is ever computed with the default orange --ember (the ring flashed orange before the late Elegant CSS arrived); no transitions while held, so a late colour change can never animate into view */html[data-theme-elegant="on"]{--ember:#f080b8;--ember-hi:#f7a8cb;--flame:#8f6fe8;--amber:#7fa8ff}html.eg-boot *,html.eg-boot *::before,html.eg-boot *::after{transition:none !important;animation-delay:0s !important}</style>
+<script id="qa-eg-hold-js">(function(){var d=document.documentElement;if(d.getAttribute('data-theme-elegant')!=='on')return;d.classList.add('eg-boot');window.__qaEgRelease=function(){var r=function(){d.classList.remove('eg-boot');};try{requestAnimationFrame(function(){requestAnimationFrame(r);});}catch(e){r();}};setTimeout(window.__qaEgRelease,2500);})();</script>
 
 <script>/* pinch belongs to the 3D zoom, never to the browser page */
 (function(){var o={passive:false},d=document;
