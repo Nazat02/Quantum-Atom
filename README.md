@@ -31,6 +31,38 @@ An interactive, browser-based **quantum atom simulator**: electron orbitals **co
 </tr>
 </table>
 
+<br>
+
+### 🆕 Meet the Labs: type any quantum numbers, get the real orbital
+
+<table>
+<tr>
+<td width="50%"><img src="images/quantum-atom-orbital-lab-4f-probability-cloud-light.jpg" alt="Orbital Lab in Quantum Atom: a 4f orbital drawn as 250,000 probability points, pink and violet lobes coloured by wavefunction phase, with n, l, m sliders and energy readout"></td>
+<td width="50%"><img src="images/quantum-atom-spherical-harmonic-lab-y32-light.jpg" alt="Spherical Harmonic Lab in Quantum Atom: the Y(3,2) spherical harmonic as a smooth rainbow liquid surface coloured by phase, with the live equation card and L squared, Lz readout"></td>
+</tr>
+<tr>
+<td><sub><b>Orbital Lab</b>: any n, l, m, any nuclear charge. 600,000 points of pure |ψ|².</sub></td>
+<td><sub><b>Spherical Harmonic Lab</b>: Yₗᵐ(θ,φ) up to ℓ = 20, as liquid, with a live equation.</sub></td>
+</tr>
+<tr>
+<td><img src="images/quantum-atom-helmet-mode-carbon-glossy-orbitals.jpg" alt="Helmet mode in Quantum Atom: carbon's orbitals as nested glossy, lit, liquid-colour solids"></td>
+<td><img src="images/quantum-atom-de-broglie-waves-carbon-phase-colours.jpg" alt="De Broglie waves mode in Quantum Atom: a carbon atom as one soft cloud coloured by wave phase arg psi, rainbow hues circulating around the nucleus"></td>
+</tr>
+<tr>
+<td><sub><b>Helmet</b>: orbitals as glossy, lit, flowing-colour solids.</sub></td>
+<td><sub><b>De Broglie Waves</b>: the electron as a wave, coloured by its phase.</sub></td>
+</tr>
+</table>
+
+<sub>Dark build shown below, because every Lab ships in both themes.</sub>
+
+<table>
+<tr>
+<td width="50%"><img src="images/quantum-atom-orbital-lab-4f-probability-cloud-dark.jpg" alt="Orbital Lab in the dark theme: the same 4f orbital glowing on black"></td>
+<td width="50%"><img src="images/quantum-atom-spherical-harmonic-lab-y32-dark.jpg" alt="Spherical Harmonic Lab in the dark theme: Y(3,2) as a glowing amber and orange liquid surface on black"></td>
+</tr>
+</table>
+
 <img src="images/preview1.png" alt="Quantum Atom 3D atom simulator landing page in dark mode with a glowing electron orbital cloud and stats for 118 elements" width="100%">
 
 <table>
@@ -57,21 +89,22 @@ An interactive, browser-based **quantum atom simulator**: electron orbitals **co
 3. [How Quantum Atom solves it](#-how-quantum-atom-solves-it)
 4. [Who it's for](#-who-its-for)
 5. [The learning journey: four chapters](#-the-learning-journey-four-chapters)
-6. [Every feature explained, A to Z](#-every-feature-explained-a-to-z)
-7. [🤖 Physicist AI: the built-in physicist](#-physicist-ai-the-built-in-physicist) · [The three tools](#-the-three-tools)
-8. [Your first five minutes](#-your-first-five-minutes)
-9. [Orbital shapes in plain words](#-orbital-shapes-in-plain-words)
-10. [Controls & keyboard shortcuts](#-controls--keyboard-shortcuts)
-11. [Languages](#-languages)
-12. [Accuracy: computed, not drawn](#-accuracy-computed-not-drawn)
-13. [How it works under the hood](#-how-it-works-under-the-hood)
-14. [Run it locally](#-run-it-locally)
-15. [Project structure](#-project-structure)
-16. [Comparison with other tools](#-how-it-compares)
-17. [Roadmap: toward a full-scale virtual lab](#-roadmap-toward-a-full-scale-virtual-lab)
-18. [FAQ](#-faq)
-19. [Support the project](#-support-the-project)
-20. [License & credit](#-license--credit)
+6. [**New: the Labs & signature looks**](#-new-the-labs--signature-looks) · [Orbital Lab](#orbital-lab) · [Spherical Harmonic Lab](#spherical-harmonic-lab)
+7. [Every feature explained, A to Z](#-every-feature-explained-a-to-z)
+8. [🤖 Physicist AI: the built-in physicist](#-physicist-ai-the-built-in-physicist) · [The three tools](#-the-three-tools)
+9. [Your first five minutes](#-your-first-five-minutes)
+10. [Orbital shapes in plain words](#-orbital-shapes-in-plain-words)
+11. [Controls & keyboard shortcuts](#-controls--keyboard-shortcuts)
+12. [Languages](#-languages)
+13. [Accuracy: computed, not drawn](#-accuracy-computed-not-drawn)
+14. [How it works under the hood](#-how-it-works-under-the-hood)
+15. [Run it locally](#-run-it-locally)
+16. [Project structure](#-project-structure)
+17. [Comparison with other tools](#-how-it-compares)
+18. [Roadmap: toward a full-scale virtual lab](#-roadmap-toward-a-full-scale-virtual-lab)
+19. [FAQ](#-faq)
+20. [Support the project](#-support-the-project)
+21. [License & credit](#-license--credit)
 
 ---
 
@@ -84,6 +117,8 @@ Most atom tools do **one** thing: an orbital viewer, a molecule viewer, a period
 | Layer | What you get |
 |---|---|
 | **Electron** | Real s, p, d and f orbital probability clouds for all 118 elements, **solved from ψ = R(r)·Y(θ,φ)** in 99% ACCURATE mode |
+| **Labs** | **Orbital Lab** (any n, ℓ, m, Z as 3D probability clouds) and **Spherical Harmonic Lab** (Yₗᵐ(θ,φ) up to ℓ = 20, with superposition), both with live equations |
+| **Looks** | Eight ways to see the same orbital: Classic, Smooth, Ultra, Mesh, **Spherical Harmonic**, **Helmet**, **De Broglie Waves**, Hyper Realistic, plus the **Elegant** theme |
 | **Atom** | Aufbau configuration, orbital box diagrams, excited states, transitions |
 | **Bond** | VSEPR geometry, σ/π bonds, ionic and polar bonds, 140+ molecules, DNA |
 | **Molecule** | Build anything by name via PubChem, with a full analysis report |
@@ -111,10 +146,12 @@ Most atom tools do **one** thing: an orbital viewer, a molecule viewer, a period
 | **Reactions** | **280+ animated reactions** in 13 categories, plus **type-your-own-equation** |
 | **Nucleus** | Zoom from the whole nucleus to **protons, neutrons, quarks, gluons and pions** |
 | **Antimatter** | Charge-conjugate any atom or molecule, or watch **matter meet antimatter and annihilate** |
+| **Labs** | **Orbital Lab**: n = 1–7, every ℓ and m, Z = 1–20, up to **600,000 points**. **Spherical Harmonic Lab**: ℓ = 0–20, superposition of two harmonics, four surface forms, five colour palettes |
+| **Signature looks** | **Spherical Harmonic**, **Helmet** (glossy liquid solids) and **De Broglie Waves** (phase-coloured lobes) on top of Classic, Smooth, Ultra, Mesh and Hyper Realistic |
 | **Data Lab** | Periodic-trend heatmaps, scatter explorer, f-block view, N–Z stability chart |
 | **Physicist AI** | A context-aware physicist character (11 providers, bring your own key or run local): interactive 2D/3D plots, full LaTeX maths, web search with sources, Markdown documents, one-tap action buttons, prompt-injection shield |
 | **Languages** | **13**: English, العربية, বাংলা, Deutsch, Ελληνικά, Español, Français, हिन्दी, Italiano, 日本語, 한국어, Русский, 简体中文 |
-| **Themes** | Dark and light, each with a **✦ Luxury mode** (Apple-style), a colorblind-safe palette, glass/flat styling |
+| **Themes** | Dark and light, each with a **✦ Luxury mode** (Apple-style), the **Elegant look** (white with soft pink and blue), a colorblind-safe palette, glass/flat styling |
 | **Devices** | Desktop, tablet and phone (touch rotate, pinch to zoom) |
 | **Install / account / cost** | None / none / free |
 | **Tech** | three.js r128 · custom GLSL shaders · vanilla JavaScript · zero build step |
@@ -206,6 +243,92 @@ Quantum Atom is a story told in four chapters.
 | **4** | **The Mirror** | *"What if everything were made of antimatter?"* | Antimatter mode, Annihilation |
 
 The **landing page** adds the history: **Democritus** (~400 BCE), **Dalton's** billiard ball (1804), **Thomson's** plum pudding (1897), **Rutherford's** gold-foil shock (1911), **Bohr's** planetary model (1913), **de Broglie's** matter waves (1924) and the quantum revolution of **Heisenberg, Schrödinger and Born** (1925–26), plus a side-by-side **Bohr vs. Quantum** comparison, the four quantum numbers (n, ℓ, m, s), the uncertainty principle, and six real-world technologies the quantum atom explains (chemical bonding, semiconductors, DNA, spectra and lasers, MRI, the periodic table).
+
+---
+
+## 🧪 New: the Labs & signature looks
+
+Until now you could *pick an element* and see its orbitals. Now you can **ask the question the other way round**: *"What does n = 5, ℓ = 3, m = −2 look like?"* Type it. See it. Rotate it. Two dedicated Labs and three new looks turn Quantum Atom from a viewer into an instrument.
+
+> **Why this matters.** Textbooks show you the same six orbital pictures, forever. Every other orbital, the ones that actually decide how heavy elements behave, was just *a name on a page*. The Labs make **every** quantum state visible, in seconds, on a phone.
+
+### Orbital Lab
+
+**One button. Any quantum state. A real probability cloud.**
+
+Open it from the toolbar and dial in **n, ℓ, m** and the **nuclear charge Z**. The cloud redraws as **up to 600,000 points sampled straight from |ψ|²**, so brightness *is* probability. No artist, no template: radial part from the exact hydrogenic solution, angular part from the exact spherical harmonic.
+
+- **Any state, one tap.** n = 1 to 7, every allowed ℓ and m, one-tap presets (1s, 2p, 3d, **4f**, 5g, 6h, even **7i**) and a **⚄ Random** button for the "I wonder…" moments.
+- **Two ways to see the wave.** **Complex (e^{imφ})** colours every point by its **phase**, 0 → 2π, so you can *see* the wave wind around the axis. **Real (cos / sin)** gives the chemist's lobes, with the + and − signs in two colours.
+- **The numbers update with the picture.** Energy (−13.6 Z²/n² eV), **radial nodes** (n − ℓ − 1), **angular nodes** (ℓ) and the mean radius ⟨r⟩, live. Move one slider and watch a node appear.
+- **Turn the nucleus up.** Z from 1 to 20 shrinks the whole cloud, the way a heavier nucleus really pulls it in.
+- **Cinema or speed, your call.** **Fast / High / Ultra** presets (100k, 250k, 600k points), with Points, Size and Glow sliders. Sampling is progressive, so the cloud *builds itself in front of you* instead of making you wait.
+- **See inside.** **Cut-away** slices the cloud open to reveal the nodal shells; **Axes** and **Rotate** toggle in one tap; drag to orbit, pinch to zoom.
+- **Phone-first.** A collapsible control sheet with quick **n / ℓ / m steppers** that keep working while the sheet is closed, so the orbital fills the screen.
+- **Dark and light,** and every label in 13 languages.
+
+**Solves:** *"What does a 4f orbital look like?"* used to mean a search, a flat diagram and a guess. Now it means one tap.
+
+### Spherical Harmonic Lab
+
+**The mathematics of every orbital's *shape*, as a living, flowing surface.**
+
+Strip away the radial part and what's left is the angular skeleton shared by every atom: the **spherical harmonics Yₗᵐ(θ,φ)**. The Lab renders them live on the GPU as smooth, luminous surfaces you can reshape in real time.
+
+- **ℓ from 0 to 20, every m.** Go from the sphere of an s orbital through p, d and f, all the way to ℓ = 20 harmonics no textbook has ever drawn.
+- **A live equation, not a caption.** The **Overview** tab writes out the general formula, the normalisation constant, **your exact Yₗᵐ with its numeric coefficient**, and the associated Legendre polynomial, updating as you drag. Beside it: **L²**, **L_z**, **nodal lines** and **max |Ψ|**.
+- **Superposition.** Add a **second harmonic** with its own ℓ₂, m₂, **weight c** and **phase δ**, and watch Ψ = Yₗᵐ + c·e^{iδ}·Yₗ₂ᵐ² interfere. Sweep δ and watch the interference pattern reshape itself.
+- **Three ways to read the wave.** **|Ψ| with hue = arg Ψ**, **Re Ψ**, or **Im Ψ**.
+- **Four forms.** **Liquid lobes**, **Soft cloud**, **Membrane** and **Sphere map** (the harmonic mapped onto a sphere), with **Curve γ, Base size** and **Softness** sliders.
+- **Colour & light.** **Spectrum, Elegant, Aurora, Sunset and Ocean** palettes, plus **Opacity, Gloss, Hue shift and Flow speed**, so a physics figure can also be a piece of art.
+- **Render quality:** **Fast / High / Ultra** for phones or projectors.
+- **Presets, Random, Reset and Rotate** are one tap away, and the **ℓ and m steppers stay on screen** while the sheet is collapsed.
+
+**Solves:** Spherical harmonics are where most students first hit a wall of Legendre polynomials. Here the polynomial *is* the shape, and you can reach out and turn it.
+
+### Spherical Harmonic mode: the whole app, in harmonic style
+
+The Labs are standalone, but the same look runs **inside the main simulator**. Switch on **99% ACCURATE**, then **SPHERICAL HARMONIC**, and **every atom and molecule** is redrawn as phase-coloured spherical-harmonic clouds, with rainbow and other colour series and live parameters.
+
+And it is not a skin. In this mode, **Reaction Mode** and **Annihilation** each switch to their own **smooth, liquid-style cloud engine**: reactants start far apart, drift in, and their clouds **deform, flow and mix** instead of being cut or sliced, then the products separate cleanly. The standard reaction engine is untouched when the mode is off.
+
+### Helmet: orbitals you want to touch
+
+Switch on **99% ACCURATE**, then **HELMET** *(light build)*. Orbital lobes stop being clouds and become **glossy, lit, solid shapes**, filled with a **flowing, mixed-colour liquid**. These are still the **real spherical-harmonic surfaces**; the **+ phase leans warm and the − phase leans cool**, so the physics is still readable.
+
+- **Liquid mix** blends many colours that flow into each other, led by the hue you choose.
+- **Gradient** is a second blend style to compare it with.
+- A **hue slider with Auto**, plus **eight one-tap colour swatches**, retunes the whole scene.
+
+**Solves:** The shot for slides, posters and social posts. The most *photogenic* way to look at an atom the app has.
+
+### De Broglie Waves: the electron as a wave
+
+In 1924 Louis de Broglie proposed that **every particle is also a wave**, with wavelength **λ = h/p**. This mode draws exactly that idea. Switch on the **Elegant look**, then **DE BROGLIE WAVES** *(light build)*, and every cloud becomes **one smooth, soft solid** coloured by the **phase of its wave, arg ψ**.
+
+- **The phase moves.** The colours **circulate in time**, following ψ·e^{−iEt}, so the cloud visibly *rings* like a wave instead of sitting still.
+- **Works on everything.** Every element, **ion, excited state and molecule**, and the matter and antimatter atoms in **Annihilation**.
+- **Eleven live controls,** remembered between visits: edge softness, solidity, blob size, smoothness fill, **phase speed, phase winding, polar twist**, hue shift, saturation, lighting and wave ripple.
+- **One look at a time.** It replaces Smooth, Ultra, Diffuse, Real Image, Hyper Realistic, Mesh and Helmet while it is on, and says so, so nothing silently fights.
+- A caption on screen keeps the lesson honest: **arg ψ · λ = h / p**.
+
+**Solves:** "Matter has a wavelength" is the strangest sentence in physics. This is the first picture of it that you can *watch*.
+
+### The Elegant look
+
+A second personality for the whole app: **white with soft pink and blue**, airy, editorial, made for screenshots and classrooms. Toggle it from the toolbar, remembered between visits, available in **both the dark and the light build**, and combinable with every Lab above.
+
+### Which build has what
+
+| Feature | `simulator_light.html` | `simulator_dark.html` |
+|---|:---:|:---:|
+| **Orbital Lab** | ✅ | ✅ |
+| **Spherical Harmonic Lab** | ✅ | ✅ |
+| **Spherical Harmonic mode** (with Reaction & Annihilation support) | ✅ | ✅ |
+| **Elegant look** | ✅ | ✅ |
+| **Helmet** | ✅ | light build only |
+| **De Broglie Waves** (needs Elegant) | ✅ | light build only |
+| **Hyper Realistic** | ✅ | light build only |
 
 ---
 
@@ -332,6 +455,10 @@ Every mode (Ultra, Smooth, Spherical, Antimatter…) applies to whatever you bui
 XZ and XY reference planes to orient lobes in 3D. Essential for seeing that **px, py, pz** lie along the axes and that **dxy, dxz, dyz** sit between them.
 **Solves:** Orbital orientation is hard to judge in empty space. The grid makes it obvious.
 
+#### Cloud Studio
+A live sculpting panel for the electron cloud: **density, spread, dot size, brightness, depth, shimmer and jitter speed**, with four one-tap presets and three dot shapes. Make the same atom look like a crisp scientific plate, a soft glow, or a living shimmer.
+**Solves:** One rendering never suits a laptop, a phone and a projector. Now you tune it to the room.
+
 #### Colorblind-safe palette
 One toggle swaps the orbital colour scheme for a palette designed to stay distinguishable for colour-vision deficiency. Your choice is remembered.
 
@@ -361,6 +488,10 @@ A full data workbench for both elements and molecules, with five views:
 
 **Solves:** Lets students discover periodic trends themselves instead of being handed a table.
 
+#### De Broglie Waves *(light build, needs the Elegant look)*
+Every cloud becomes a single smooth, solid lobe **coloured by the phase of its wave, arg ψ**, with the colours circulating in time. Works for atoms, ions, excited states, molecules and Annihilation, with 11 live controls. See [De Broglie Waves](#de-broglie-waves-the-electron-as-a-wave).
+**Solves:** Makes "matter is a wave" something you watch, not something you memorise.
+
 #### Diffuse mode *(dark build)*
 Shows the whole atom as **one soft, glowing probability cloud** in the style of the landing page.
 
@@ -369,6 +500,9 @@ A full **B-form DNA** double helix, one complete turn: **10 base pairs, 588 atom
 **Solves:** Shows that the molecule of life is built from the same orbitals as everything else.
 
 ### E
+
+#### Elegant look
+White with soft pink and blue, in both the dark and light builds, remembered between visits. See [The Elegant look](#the-elegant-look).
 
 #### Excited state
 Promote electrons to higher orbitals and watch the **quantum jump** behind atomic emission spectra. The status updates live (for example *"EXCITED STATE: 1 ELECTRON PROMOTED"*, *"GROUND STATE"*, or *"NO FURTHER ORBITALS AVAILABLE TO EXCITE INTO"*), and transitions appear in the data panel. Available for atoms.
@@ -396,6 +530,9 @@ Three step-by-step lessons that move the 3D scene *for you* and explain each ste
 **Solves:** A teacher-in-a-box for the three ideas that unlock most of introductory chemistry.
 
 ### H
+
+#### Helmet *(light build, needs 99% ACCURATE)*
+Orbital lobes as **glossy, lit, liquid-colour solids**, drawn from the real spherical-harmonic surfaces (+ phase warm, − phase cool), with a Liquid mix / Gradient switch, a hue slider and eight swatches. See [Helmet](#helmet-orbitals-you-want-to-touch).
 
 #### Hypothetical elements (Z = 119–300)
 A dedicated tab (key `4`) for elements nobody has made. Each card shows predicted configuration, period, block and group, **liquid-drop (Bohr–Wheeler) nucleus** data with **fissility**, and a **Dirac 1s level** that goes **supercritical near Z ≈ 171**, past which the vacuum becomes unstable and spontaneously creates e⁺e⁻ pairs. It also mentions the predicted **island of stability near N = 184**. Z ≤ 172 follows published shell-filling orders (Fricke–Greiner–Waber 1971, Pyykkö 2011); Z > 172 is a clearly labelled **extrapolation**. Nothing here has been observed, and the app says so on screen. Only controls that make sense for this tab are shown.
@@ -475,6 +612,10 @@ A dedicated companion tool: see [Nucleus Explorer](#-the-three-tools).
 #### Orbital filling & box diagram
 For every element: an **orbital box diagram** following Hund's rule (each square an orbital, arrows for electrons, outermost shell outlined), and the **orbital filling** panel in both the Atoms and Hypothetical tabs.
 
+#### Orbital Lab
+Dial in **any n, ℓ, m and Z** and see that exact orbital as up to **600,000 probability points**, in phase colour or real ± colour, with live energy, node counts and ⟨r⟩, a cut-away, presets up to 7i, and a Random button. See [Orbital Lab](#orbital-lab).
+**Solves:** Lets you ask "what does *this* orbital look like?" about any quantum state, not just the six in the textbook.
+
 ### P
 
 #### Periodic-table categories
@@ -524,8 +665,14 @@ Tip: **Real Image + Smooth Orbitals** is the most cinematic combination.
 #### Sigma & pi bonds
 Single, double and triple bonds render distinctly, including **crossed π lobes for alkynes** and a narrowed σ core, built from bond-aware orbital sampling, not a generic cylinder between atoms.
 
+#### Spherical Harmonic Lab
+The angular heart of every orbital, **Yₗᵐ(θ,φ) for ℓ up to 20**, as a live GPU surface with a running equation card, **superposition of two harmonics** (weight and phase), four forms (Liquid, Soft cloud, Membrane, Sphere map) and five palettes. See [Spherical Harmonic Lab](#spherical-harmonic-lab).
+
+#### Spherical Harmonic mode
+Inside the main simulator, **99% ACCURATE → SPHERICAL HARMONIC** redraws every atom and molecule as phase-coloured harmonic clouds, and gives **Reaction Mode and Annihilation** their own smooth, liquid-style engines. See [Spherical Harmonic mode](#spherical-harmonic-mode-the-whole-app-in-harmonic-style).
+
 #### Spherical mode
-A teaching-friendly simplification: p, d and f orbitals and bond lobes drawn as rounded sphere-halves instead of true lobe geometry. Combines with any other mode.
+A teaching-friendly simplification: p, d and f orbitals and bond lobes drawn as rounded sphere-halves instead of true lobe geometry. Combines with any other mode. (Not to be confused with **Spherical Harmonic mode**, which is the *exact* wavefunction shape.)
 
 #### Surprise me
 Jumps to a random element or molecule. A good way to learn something you didn't know to look for.
@@ -556,6 +703,8 @@ Two models, one button. **Classic** (the default) is the teaching view: clear lo
 - **Scale:** each orbital's 90 % radius matches the app's display radius, so shells stay visible when you zoom; shapes and node positions inside an orbital are physical.
 - **Molecules (Accurate · computed):** in 99% ACCURATE mode a molecule's electrons are rebuilt as real molecular orbitals made from the atoms' own exact orbitals: localized **σ bond orbitals** (hybrids along the true bond directions, polarized by Pauling electronegativity), **lone pairs** placed by VSEPR repulsion, **Hückel π molecular orbitals** delocalized over every conjugated system (benzene, fused aromatics, heteroaromatics), and exact atomic **core shells**; ions and d/f-block atoms keep exact atomic orbitals. Bonds take their physical lengths (Cordero covalent radii, real PubChem coordinates as-is), and every orbital is drawn at its true size on the same scale — so hydrogen clouds are as large as they really are. This is a valence-bond/Hückel-level model: shapes, nodes and phases are real; it is not a full ab-initio calculation.
 - **Mesh (Accurate · grid view):** once **99% ACCURATE** is on, a **MESH** button appears. It redraws every orbital surface (atoms, molecules, bond lobes, π lobes, molecular-orbital isosurfaces) as a clean wireframe grid with normal blending, so overlapping shells never glow to white. Colors adapt to the dark and light themes; with **REAL IMAGE MODE** also on, Mesh switches to a red palette at a finer grid and higher mesh resolution. Molecules with more than 220 orbitals (e.g. the DNA entries) keep the point-cloud renderer, and Reaction Mode and Annihilation keep their own renderers.
+- **Spherical Harmonic (Accurate · harmonic view):** once **99% ACCURATE** is on, a **SPHERICAL HARMONIC** button appears next to MESH. Orbitals become phase-coloured spherical-harmonic clouds with rainbow and other colour series and live parameters, and Reaction Mode and Annihilation switch to smooth, liquid-style engines of their own.
+- **Helmet (Accurate · glossy solids, light build):** a **HELMET** button appears next to it. Lobes become lit, glossy, liquid-colour solids built from the real spherical-harmonic surfaces; + phase leans warm, − phase leans cool.
 
 Up to ~28,000 points per orbital are drawn with additive blending, so **brightness literally encodes probability density**.
 
@@ -690,7 +839,7 @@ Physicist AI is built to stay on science, to keep its instructions private, and 
 ## 🧰 The three tools
 
 ### 1. Atom & Molecule Simulator (`simulator_dark.html` / `simulator_light.html`)
-The main workspace, with **four tabs** (keys `1`–`4`): **Atoms**, **Molecules**, **Build**, **Hypothetical**. A toolbar gives you the **Nucleus Explorer**, **Annihilation**, **Reactions**, **Compare**, **Lessons**, **Recents**, **Surprise me**, **Molecule analysis** and the **colorblind palette** toggle, alongside the Data Lab and the display-mode switches.
+The main workspace, with **four tabs** (keys `1`–`4`): **Atoms**, **Molecules**, **Build**, **Hypothetical**. A toolbar gives you the **Nucleus Explorer**, **Annihilation**, **Reactions**, **Compare**, **Lessons**, **Recents**, **Surprise me**, **Molecule analysis**, the **Orbital Lab**, the **Spherical Harmonic Lab** and the **colorblind palette** toggle, alongside the Data Lab and the display-mode switches.
 
 ### 2. Nucleus Explorer (`nucleus_explorer.html` / `nucleus_explorer_light.html`)
 Choose any of the 118 elements and **zoom continuously from the whole nucleus down to the quarks**. The scale bar runs from **ATOM VIEW** through **NUCLEUS** to **DEEP ZOOM**.
@@ -764,8 +913,11 @@ The four quantum numbers, in one line each: **n** sets size and energy, **ℓ** 
 | Physicist AI | Round **AI** button (drag to move · Shift+arrows nudge · Shift+Home resets) · **Enter** sends · **Shift+Enter** new line |
 | Return to auto-spin | Double-click the atom |
 | Atomic data | **DATA** panel |
-| Display modes | **ANTIMATTER · REAL IMAGE · DIFFUSE · CARTESIAN GRID · SMOOTH ORBITALS · ULTRA · SPHERICAL · EXCITED STATE** (plus **HYPER REALISTIC** in the light build) |
-| Tools | Toolbar icons: Nucleus · Annihilation · Reactions · Compare · Lessons · Recents · Surprise me · Molecule analysis · Colorblind |
+| Display modes | **ANTIMATTER · REAL IMAGE · DIFFUSE · CARTESIAN GRID · SMOOTH ORBITALS · ULTRA · SPHERICAL · EXCITED STATE** (plus **HYPER REALISTIC**, **HELMET** and **DE BROGLIE WAVES** in the light build) |
+| Accurate-mode looks | Turn on **99% ACCURATE**, then **MESH**, **SPHERICAL HARMONIC** or (light build) **HELMET** |
+| Labs | Toolbar: **Orbital Lab** (n, ℓ, m, Z sliders · ⚄ Random · Cut-away · Axes) · **Spherical Harmonic Lab** (tabs **Overview · Shape · Mix · Look**) · **Esc** closes · ℓ and m steppers work while the sheet is collapsed |
+| Elegant look / De Broglie Waves | **Elegant** toolbar button; then **DE BROGLIE WAVES** (light build) sits right under **ULTRA MODE** in the Data panel |
+| Tools | Toolbar icons: Nucleus · Annihilation · Reactions · Compare · Lessons · Recents · Surprise me · Molecule analysis · Colorblind · **Orbital Lab** · **Spherical Harmonic Lab** |
 | Share a molecule | Build it, then copy the URL (`?build=…`) |
 | Atom DFT panel | **DFT** chart button in the toolbar · tabs **Atom**, **Molecule**, **Spectrum**, **Experiments**, **Notebook** · **Esc** closes |
 | Luxury mode on / off | **✦** button in the toolbar (every page) |
@@ -824,6 +976,8 @@ Quantum Atom is no longer limited to simplified pictures. In **99% ACCURATE** mo
 - **DFT lab:** ionization energies and electron affinities computed by ΔSCF, checked against measured values on every upload (Z = 1–36: about 3 % and 0.27 eV mean error).
 - **Molecule DFT:** the same numbers as PySCF to 10⁻¹¹ Ha (156 test cases including open-shell molecules, every upload).
 - **Spectra:** hydrogen exact to 0.002 %; one-outer-electron atoms by DFT, typically 4–9 % in wavelength, checked against the NIST tables on every upload.
+- **Orbital Lab:** hydrogenic radial functions (exact, with a Z scaling) times exact real or complex spherical harmonics, sampled from |ψ|². Every node count it shows (n − ℓ − 1 radial, ℓ angular) is the true value. It models a **one-electron ion of charge Z**, not a many-electron atom; use 99% ACCURATE for those.
+- **Spherical Harmonic Lab:** the exact Yₗᵐ with Condon–Shortley phase, evaluated on the GPU. L² = ℓ(ℓ+1)ħ² and L_z = mħ are the exact eigenvalues.
 - Orbital clouds are **sampled from quantum probability densities**; point density *is* probability density.
 - Electron configurations follow Aufbau, Hund and Pauli, with real exceptions (Cr, Cu).
 - Molecular geometry comes from VSEPR logic; Build-mode results can come from **published PubChem 3D coordinates**.
@@ -833,7 +987,7 @@ Quantum Atom is no longer limited to simplified pictures. In **99% ACCURATE** mo
 **Where the model stops (and says so)**
 - **Classic** mode (the default) is a teaching model with hand-shaped lobes; switch to 99% ACCURATE for the computed orbitals.
 - In 99% ACCURATE mode each orbital's 90 % radius is placed on the app's display scale so shells stay visible; shapes and nodes inside an orbital are physical. For molecules the model is valence-bond/Hückel level, not a full ab-initio calculation.
-- Spherical mode is a **schematic** stand-in for lobes.
+- Spherical mode is a **schematic** stand-in for lobes. **Helmet** and **De Broglie Waves** are *styles*: the shape underneath is physical, but gloss, lighting, liquid colour and the circulating phase hue are presentation, not measurement.
 - Some molecules are drawn as a **neutral skeleton** where the true structure is resonance-delocalised, and the analysis panel says so.
 - Reaction animations are **schematic mechanisms**; catalyst surfaces are not drawn, and some multi-bond steps are flagged as "formally forbidden thermally, barrier is a rough estimate".
 - Salts are shown as **gas-phase ion pairs/clusters**, not crystal lattices.
@@ -916,6 +1070,8 @@ Quantum-Atom/
 | Animated reaction mechanisms | ❌ | varies | ✅ |
 | Antimatter and annihilation | ❌ | ❌ | ✅ |
 | Nucleus down to quarks | ❌ | ❌ | ✅ |
+| Type any n, ℓ, m and watch the orbital appear | ❌ | ✅ | ✅ |
+| Spherical harmonics up to ℓ = 20 with superposition | ❌ | varies | ✅ |
 | Periodic-trend data explorer | ✅ (static) | varies | ✅ (interactive) |
 | Built-in AI physicist that sees what's on screen | ❌ | ❌ | ✅ |
 | AI-drawn interactive 2D/3D graphs (orbitals, radial probability…) | ❌ | ❌ | ✅ |
@@ -929,6 +1085,10 @@ Quantum-Atom/
 The goal is bigger than a viewer: **a complete virtual physics and chemistry lab in one browser tab**, where everything you can do with an atom, a molecule or a nucleus you can do here, computed rather than drawn. This list is kept up to date as features ship.
 
 **Recently shipped**
+- ✅ **Orbital Lab**: any n, ℓ, m and Z as a 3D probability cloud, up to 600,000 points
+- ✅ **Spherical Harmonic Lab**: Yₗᵐ up to ℓ = 20, superposition, live equations, four forms, five palettes
+- ✅ **Spherical Harmonic mode**, with liquid-style **Reaction** and **Annihilation** engines
+- ✅ **Helmet** and **De Broglie Waves** looks, and the **Elegant look** in both themes
 - ✅ **Molecule DFT**: Hartree–Fock, LDA, PBE and B3LYP for molecules in the browser, matching PySCF
 - ✅ **Computed spectra**: hydrogen exact, alkali and coinage metals by DFT, against NIST, with an energy-level diagram, the orbitals of each line and a Rydberg lesson
 - ✅ **DFT lab**: ionization energies and electron affinities by ΔSCF, experiments across the periodic table with outliers flagged, a notebook with CSV / JSON / PDF export and shareable runs
@@ -996,6 +1156,16 @@ In the chat, it's built not to: manipulation attempts are trapped locally with a
 **Can the AI draw graphs?**
 Yes: interactive 2D and 3D plots (functions, regions, polar and parametric curves, contours, heat maps, vector fields, streamlines, slope fields, complex domain colouring, ODE solutions, surfaces, isosurfaces, slice planes, surfaces of revolution, tubes, ribbons and orbital clouds), animated timelines, moving points and flowing particles, with draggable sliders and PNG export. Every plot is test-rendered before you see it, and the graph named in the reply must be the graph actually drawn.
 
+**Can I see any orbital, like 5g or 7i?** Yes. Open the **Orbital Lab**, set n, ℓ, m (and Z), and the cloud redraws in seconds. Presets cover 1s up to 7i.
+
+**What are spherical harmonics, and where do I see them?** They are the angular shapes shared by every orbital: sphere, dumbbell, cloverleaf and beyond. The **Spherical Harmonic Lab** draws any Yₗᵐ up to ℓ = 20 and lets you add two together.
+
+**What is Helmet mode?** A glossy, lit, liquid-colour way to draw orbitals, built from the real spherical-harmonic surfaces. Turn on **99% ACCURATE**, then **HELMET** (light build).
+
+**What are De Broglie Waves?** A mode where every atom or molecule becomes a smooth lobe coloured by the phase of its wave, with the colours moving in time. Turn on the **Elegant look**, then **DE BROGLIE WAVES** (light build).
+
+**Why is a button missing?** Some looks need a prerequisite: **MESH, SPHERICAL HARMONIC and HELMET** appear only in **99% ACCURATE** mode, **DE BROGLIE WAVES** only in the **Elegant look**, and Helmet, De Broglie and Hyper Realistic are in the **light build** only. See [Which build has what](#which-build-has-what).
+
 **Can I zoom into the nucleus and see quarks?** Yes. Open the **Nucleus Explorer** and keep scrolling.
 
 **Are hypothetical elements real?** No. Z = 119–300 are predictions and extrapolations, clearly labelled as such.
@@ -1059,6 +1229,6 @@ See the `LICENSE` file for the full terms.
 
 <br>
 
-<sub>**Keywords:** complete quantum atom simulator · all-in-one atom simulator · Physicist AI · AI physicist · AI physics tutor · pseudoscience debunker · AI chemistry assistant · AI atom explainer · interactive 2D 3D plots · Ollama · LM Studio · atom simulator · 3D atom model · electron orbital viewer · atomic orbitals 3D · quantum mechanics visualization · electron cloud · probability density · s p d f orbitals · periodic table 3D · all 118 elements · molecule viewer · VSEPR shapes · molecular geometry · chemical bonding · sigma pi bonds · chemical reaction animation · reaction mechanism · benzene · DNA double helix · antimatter · matter–antimatter annihilation · nucleus explorer · quarks and gluons · pion exchange · hypothetical elements · island of stability · periodic trends · lanthanide contraction · free chemistry tool · browser-based · WebGL · three.js · chemistry education · physics education · STEM</sub>
+<sub>**Keywords:** orbital lab · n l m orbital visualizer · spherical harmonics visualizer · Y lm 3D · spherical harmonic superposition · de Broglie wave visualization · electron phase arg psi · helmet orbital · 4f orbital 3D · complete quantum atom simulator · all-in-one atom simulator · Physicist AI · AI physicist · AI physics tutor · pseudoscience debunker · AI chemistry assistant · AI atom explainer · interactive 2D 3D plots · Ollama · LM Studio · atom simulator · 3D atom model · electron orbital viewer · atomic orbitals 3D · quantum mechanics visualization · electron cloud · probability density · s p d f orbitals · periodic table 3D · all 118 elements · molecule viewer · VSEPR shapes · molecular geometry · chemical bonding · sigma pi bonds · chemical reaction animation · reaction mechanism · benzene · DNA double helix · antimatter · matter–antimatter annihilation · nucleus explorer · quarks and gluons · pion exchange · hypothetical elements · island of stability · periodic trends · lanthanide contraction · free chemistry tool · browser-based · WebGL · three.js · chemistry education · physics education · STEM</sub>
 
 </div>
