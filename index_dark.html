@@ -33462,6 +33462,8 @@ html[data-theme-elegant="on"]:not(#qa-l1):not(#qa-l2):not(#qa-l3):not(#qa-l4):no
 <style id="elegant-gallery-dark-css">.qa-gal figure.qa-gal-eleg{display:none}html[data-theme-elegant="on"] .qa-gal figure.qa-gal-eleg{display:flex}</style>
 <script id="qa-eg-release">window.__qaEgRelease&&window.__qaEgRelease();</script>
 <style id="qa-logo-theme">
+/* Tapping Elegant: no orange flash on the button ring. Colour/border changes apply instantly (no .15s fade through orange); only the soft pink ring fades in. */
+html[data-theme-elegant="on"] :is(.theme-toggle-btn,.nav-hamburger,.qa-lang,.qa-langbtn,#elegantbtn){transition:box-shadow .15s ease,transform .15s ease !important;border-color:transparent !important}
 /* Physicist AI badge: same per-theme look as the simulator's Physicist AI orb
    Glass = glowing gradient + halo | Flat = solid colour, no glow | Luxury = luxury button gradient | Elegant = pink-to-blue */
 .qa-ai-badge{background:linear-gradient(135deg,var(--ember,#ff5b14) 0%,#ff7a1a 100%);box-shadow:0 0 0 7px rgba(255,91,20,.10),0 10px 30px rgba(255,91,20,.40)}
