@@ -142,7 +142,7 @@ Most atom tools do **one** thing: an orbital viewer, a molecule viewer, a period
 | **Elements** | All **118** (hydrogen to oganesson) + **hypothetical elements Z = 119–300** |
 | **Orbitals** | **s, p, d and f**, sampled exactly from \|ψ\|² (up to ~28,000 points per orbital) |
 | **Physics engine** | **99% ACCURATE** mode: exact hydrogenic solutions for one-electron atoms; a **self-consistent radial eigen-solver** (Numerov, local spin-density exchange–correlation with Perdew–Zunger self-interaction correction) for every other atom, computed in the browser; real molecular orbitals for molecules |
-| **Molecules** | **140+ curated** (VSEPR-accurate) + **Build mode** for anything else, including a 588-atom **DNA double helix** |
+| **Molecules** | **140+ curated** (VSEPR-accurate) + **Build mode** for anything else, including a 634-atom **DNA double helix** |
 | **Reactions** | **280+ animated reactions** in 13 categories, plus **type-your-own-equation** |
 | **Nucleus** | Zoom from the whole nucleus to **protons, neutrons, quarks, gluons and pions** |
 | **Antimatter** | Charge-conjugate any atom or molecule, or watch **matter meet antimatter and annihilate** |
@@ -368,22 +368,27 @@ Three methods: **LSD** (spin-polarised), **LDA** (spin-averaged) and **LSD + SIC
 The same panel is also a small virtual lab, with two more tabs:
 - **Ionization energy and electron affinity** for the atom on screen, computed the way researchers do it (ΔSCF: the energy of the ion minus the energy of the atom), shown next to the measured values. Across the first 36 elements the computed ionization energies are within **3 %** of experiment on average, and the electron affinities within **0.27 eV**; atoms that cannot hold an extra electron (helium, nitrogen, the noble gases) are correctly found not to.
 - **Experiments**: run one calculation across any range of the periodic table (ionization energy, electron affinity, or the highest orbital energy) and watch the periodic trends appear point by point, computed against measured. Points far off the method's usual error are flagged, which is where the interesting physics is.
-- **Notebook**: every run you save stays in your browser with its exact inputs, method and engine version. Export it as CSV or JSON, print it as a PDF report, or **copy a link** that lets anyone reopen and rerun the same calculation. Nothing is uploaded.
+- **Notebook**: every run you save stays in your browser with its exact inputs, method and engine version. Export it as CSV or JSON, print it as a PDF report in the look you are using (standard, Elegant or Apple, dark or light), or **copy a link** that lets anyone reopen and rerun the same calculation. Nothing is uploaded.
 
 #### Spectrum: computed light
 The **Spectrum** tab of the same panel turns energy levels into the lines a spectrometer sees, and puts them next to the measured lines from NIST:
 - **Hydrogen** comes out exact: every Lyman, Balmer, Paschen and Brackett line within 0.002 % of the measured one (Balmer-α 656.288 nm computed, 656.285 nm measured), drawn in its true colour.
-- **Lithium, sodium, potassium, rubidium, caesium, copper and silver** are computed with DFT, one self-consistent calculation per energy level. Sodium's yellow D line comes out at 567 nm against the measured 589 nm, and the lines are typically within 4–9 %, which is what this level of theory gives; the view says so, and explains why caesium and copper are harder.
+- **Lithium, sodium, potassium, rubidium, caesium, copper and silver** are computed by default with a relativistic **Dirac–Fock** method: exact exchange for the closed core and the outer electron, which may polarise the core. One measured level each for s, p and d sets the reach of that polarisation; every other level, all line strengths and all splittings are predictions. The DFT methods (one self-consistent calculation per level) stay one tap away; they give sodium's yellow line at 567 nm instead of 589 nm, typical for that level of theory.
+- **How strong is each line?** Every line has its Einstein A coefficient, computed from the two orbitals, and its brightness follows it. Hydrogen agrees with NIST in every line listed (Balmer-α 4.41 × 10⁷ s⁻¹). With Dirac–Fock, strong lines agree within 1–6 % (sodium's D line 6.16 × 10⁷ against 6.15 × 10⁷ s⁻¹) and weak ones within about 20 %.
+- **Fine structure**: tap a line to see how relativity splits it. Hydrogen's 2p splitting comes out at 0.365 cm⁻¹ (measured 0.366), sodium's yellow doublet at 18.5 (17.2) and caesium's at 545 (554). Lithium's is 1.8 times too wide, copper's 20 % too wide, and the tiny d splittings of potassium, rubidium and caesium need more correlation than this model has.
 - An **energy-level diagram** links every line to its two levels; tap a line to see the two orbitals the electron jumps between, and for the main line (sodium 3s → 3p, for example) show that excited atom in 3D.
 - Any other element gets the exact spectrum of its **hydrogen-like ion** (iron's comes out in X-rays).
 - **Rediscover Rydberg**: plot hydrogen's measured lines, fit a straight line by hand, and recover the Rydberg constant to 0.002 %.
 
 #### Molecule DFT
-Open the DFT panel with a molecule on screen and it computes that molecule, in your browser: **Hartree–Fock, LDA, PBE or B3LYP**, in the STO-3G, 6-31G or 6-31G* basis set. You get the total energy, every orbital energy with the **HOMO–LUMO gap**, the **dipole moment** and the **charge on each atom**, plus a live convergence chart. Water takes about a second.
+Open the DFT panel with a molecule on screen and it computes that molecule, in your browser: **Hartree–Fock, LDA, PBE or B3LYP**, in the STO-3G, 6-31G, 6-31G* or 6-31+G* basis set. You get the total energy, every orbital energy with the **HOMO–LUMO gap**, the **dipole moment** and the **charge on each atom**, plus a live convergence chart. Water takes about a second.
 - The numbers are the same as **PySCF**'s, a standard research code, to 10⁻¹¹ Ha in 108 closed-shell test cases and to 2 × 10⁻⁶ Ha or better in 48 open-shell ones, checked on every upload.
 - Molecules with unpaired electrons (NO, NO₂, ClO₂, and O₂ as a triplet) are computed spin-unrestricted, with the spin on each atom.
 - **Optimise the geometry**: one click moves the atoms to the energy minimum using exact forces, the same as PySCF's to 10⁻⁷ Ha/bohr. Bond lengths are shown before and after.
 - **Vibrations and IR spectrum**: after optimising, see every vibration move in 3D and the computed IR spectrum, the same as PySCF's analytic Hessian to 0.13 cm⁻¹.
+- **Thermochemistry**: from the vibrations, the zero-point energy, enthalpy, entropy, heat capacity and Gibbs energy at any temperature from 100 to 1500 K, with the symmetry number found from the structure. Water's entropy comes out at 189.3 J/(mol·K), measured 188.8.
+- **UV-visible spectrum**: the first excited states with their wavelengths, strengths and orbital jumps, by time-dependent DFT (full linear response) or Hartree–Fock, also for molecules with unpaired electrons. The same as PySCF to 0.2 meV in 35 test cases. With B3LYP and the diffuse 6-31+G* basis set, the first bands of 16 test molecules came out 0.2 eV from the measured ones on average, at most 0.6 eV; the measured band is shown next to the computed one.
+- **Electron density and electrostatic potential in 3D**: a density surface at the value you choose, coloured by the potential on it (red attracts protons, blue attracts electrons), with its volume and area, and the spin density of molecules with unpaired electrons.
 - **See any orbital in 3D**: click a level and it appears as orange and violet lobes (the two signs of ψ) on the molecule, with a slider for the surface value. Water's lone pair, benzene's π orbitals and the π* of NO look as the textbooks draw them, because they are computed, not drawn by hand.
 - Larger molecules (anthracene, pyrene, perylene) work too: integrals that do not fit in memory are recomputed every iteration, with exactly the same result, using every CPU core.
 - It covers hydrogen to argon; for heavier elements, or a molecule that would take more than about 20 minutes on your device, it says why instead of giving a wrong answer.
@@ -404,14 +409,16 @@ On the landing page: the Bohr model (circular orbits, hydrogen only) next to the
 #### Build mode
 Type the name or formula of **anything** and the simulator resolves it into real 3D geometry. It works in three tiers:
 - **Local library:** the 140+ curated molecules plus common names (water, ammonia, sulfuric acid, glucose, …) and ionic names built from cation + anion (for example *sodium chloride*, *iron(III) sulfate*).
-- **Offline organic engine:** straight and singly-branched **alkanes**, monocyclic **cycloalkanes**, and simple **alcohol, amine and ether** substitutions resolve instantly with real tetrahedral geometry and no internet. Condensed formulas such as `CH3COOH`, `CH3CH2Br`, `(CH3)2CO`, `CH2=CH2` and `CH3CN` are parsed into bond graphs.
+- **Offline names:** about 300 common names (*aspirin*, *caffeine*, *acetic acid*) and systematic names with any mix of substituents (`4-ethyl-2,2-dimethylheptane`, `2,4-dinitrophenol`, `(E)-but-2-ene`, `ethyl propanoate`) build without internet. A name that cannot be read completely is refused, never guessed. Structural formulas such as `CH3COOH`, `(CH3)2CO` and `CH2=CHCN` are parsed into bond graphs.
+- **Salts and ions (offline):** by formula or name, hydrates included — `Na2SO4`, `CuSO4.5H2O`, `KAl(SO4)2`, `[Cu(NH3)4]SO4`, *iron(III) sulfate*, *phosphate*. Each is split into real ions (oxidation states must balance) and arranged by electrostatics. It shows one formula unit; the solid is a crystal.
+- **Resonance and exact electron counts:** bond orders come from a Hückel solution, so carboxylates, nitrate, sulfate and benzene get equal bonds. In 99% ACCURATE mode every ion and metal compound holds exactly its real number of electrons.
 - **PubChem lookup:** alkenes, alkynes, aromatics, carboxylic acids, salts and deep fused-ring systems are fetched live from **PubChem** as published 3D coordinates.
 - **Formula solver (offline):** type a formula or an ion — `H2SO4`, `SO4 2-`, `NH4+`, `XeOF4`, `N2H4`, `Na2S`, `LiH` — and a small Lewis-structure search picks the bond orders and formal charges, then the VSEPR engine places the atoms.
 - **Metal complexes (offline):** about 70 ligands, each defined as a SMILES recipe and fitted rigidly onto the metal's sites — `[Fe(CN)6]4-`, `K4[Fe(CN)6]`, `Ni(CO)4`, `[RhCl(PPh3)3]`, `[Cu(acac)2]`, `[Co(edta)]-`, `[Fe(phen)3]2+`, `[Ru(terpy)2]2+`, `[Ni(dppe)Cl2]`, ring ligands such as `CpFe(CO)2Cl`, `Cp2TiCl2`, `[Cr(C6H6)2]`. The oxidation state decides the shape (d8 Ni/Pd/Pt/Au are square planar, Ni(CO)4 is tetrahedral), and `cis-`/`trans-`/`fac-`/`mer-` choose the isomer.
 - **SMILES (offline):** any SMILES string builds without internet — aromatic rings, charges, `@`/`@@` stereocentres and `/` `\` cis/trans included. Online, PubChem's measured 3D is used when it has the molecule.
-- **Rings and cages (offline):** P₄, As₄, S₆, S₈, Se₈, P₄O₆, P₄O₁₀, P₄S₁₀, C₆₀ (exact truncated icosahedron), diborane with its bridging hydrogens, and metallocenes such as ferrocene.
+- **Rings and cages (offline):** P₄, As₄, S₆, S₈, Se₈, P₄O₆, P₄O₁₀, P₄S₁₀, C₆₀ (truncated icosahedron with the measured 1.40 / 1.45 Å bonds; its 20 π rings follow the curved surface), diborane with its bridging hydrogens, and metallocenes such as ferrocene.
 - **Any other formula (offline, last resort):** when nothing else knows it, one valid structure is assembled from the formula (benzene rings, C=O, C≡N, rings) and clearly labelled as *one possible structure*.
-- **On-device 3D builder:** a small force field turns any bond network into 3D — measured bond lengths for common atom pairs, sp/sp²/sp³ and metal angles (straight angles held directly), flat double bonds with their cis/trans, every stereocentre kept, staggered chains, and several starts for small molecules. Against MMFF on 29 test molecules: mean bond-length error 0.016 Å, mean angle error 2.3°, rigid ring systems within about 0.05–0.4 Å; all 88 + 36 tested stereocentres correct. PubChem's flat-only records (very large molecules, salts, most metal compounds) are shown in real 3D.
+- **On-device 3D builder:** a small force field turns any bond network into 3D — measured bond lengths for common atom pairs, sp/sp²/sp³ and metal angles (straight angles held directly), flat double bonds with their cis/trans, every stereocentre kept, staggered chains, and several starts for small molecules. Against MMFF on 119 test molecules: mean bond-length difference 0.015 Å, mean angle difference 1.8°, rigid ring systems within about 0.05–0.4 Å; all 88 + 36 tested stereocentres correct. PubChem's flat-only records (very large molecules, salts, most metal compounds) are shown in real 3D.
 - **Isomer chooser:** a formula that several molecules share (`C2H6O`: ethanol or dimethyl ether) lists them so you pick one — from PubChem when online, and offline from the app's own isomer generator (valid structures, duplicates removed, implausible ones ranked down, library molecules named).
 - **Proteins and other large structures:** a Protein Data Bank ID (`1CRN`, `pdb 4hhb`), `protein insulin`, or a protein named in any language (through Wikidata's PDB link) loads the experimental structure. Up to 6,000 atoms are drawn atom by atom; larger structures are shown as a backbone trace plus every bound ligand atom.
 - **Any language, any identifier:** names in any language or script are resolved through **Wikidata** (so *Wasser*, *পানি* and *water* all build water), and a **SMILES** string, a PubChem **CID** (`cid 2244`) or an **InChIKey** work too.
@@ -432,18 +439,18 @@ Example: the Haber process gives ΔG° = −35 kJ/mol (measured −33), spontane
 - **Light** — 550, 400, 300 or 250 nm. A photon carries hc/λ (299 kJ/mol at 400 nm); when that exceeds a bond, the bond-breaking step needs no heat and the radicals start a chain. H₂ + Cl₂: stable in the dark, half-life ≈ 40 µs under violet light.
 - **Catalyst slider** — lowers the overall barrier, to explore how much a catalyst must do at a given temperature.
 - **Measured barriers** — 17 elementary gas steps use experimental activation energies (marked ✓ on the diagram) instead of estimates.
-- **Animation on the real path** — reactions you type now animate along the computed minimum-energy path, aligned to the start and end of each step.
+- **Animation built on physical rules** — while one bond breaks and another forms, their bond orders always add up to 1 (Johnston's BEBO) and each length follows Pauling's relation; the angle at the transition state comes from the computed minimum-energy path; whatever stays bonded moves as a rigid piece; nuclei never pass through each other.
 - **Validation** — `runReactionValidation()`: 20 gas reactions against NIST/CODATA data. Mean error ΔH° 0.2 kJ/mol, ΔS° 5.2 J/(mol·K), ΔG° 1.8 kJ/mol; sign of ΔG correct for all 20.
 
 ### Product prediction
 
-Type only the reactants and chemistry rules decide the products before the planner balances and animates the equation: combustion; metals with oxygen, halogens, acids and water (standard electrode potentials: Zn + HCl reacts, Cu + HCl does not); neutralisation; acid + carbonate; precipitation (solubility rules: AgNO₃ + NaCl → AgCl↓, NaCl + KNO₃ → no reaction); metal and halogen displacement; hydrogenation; halogenation; oxides with water or acids; common thermal decompositions. All 44 classroom cases in the test set give the textbook answer.
+Type only the reactants and chemistry rules decide the products before the planner balances and animates the equation: combustion; metals with oxygen, halogens, acids and water (standard electrode potentials: Zn + HCl reacts, Cu + HCl does not); neutralisation; acid + carbonate; precipitation (solubility rules: AgNO₃ + NaCl → AgCl↓, NaCl + KNO₃ → no reaction); metal and halogen displacement; hydrogenation; halogenation; oxides with water or acids; common thermal decompositions. Well-known mixtures are looked up first in a list of about 380 textbook equations (the library plus classics such as Cu + HNO₃, KMnO₄ + HCl, Cl₂ + NaOH), so they give their real products. Large coefficients are balanced exactly (2 C₈H₁₈ + 25 O₂). Precipitates and solids are drawn as packed ions. Over 90 net reactions are shown in stages with known intermediates (glucose → glyceraldehyde → pyruvic acid → acetaldehyde → ethanol; Fe₂O₃ → FeO → Fe); any other C/H/O fuel burns by the usual global scheme, CO and H₂ first, then H₂O and CO₂.
 
 **Organic chemistry at the reactive sites.** When no classroom rule applies, each reactant (name, formula or SMILES) is read as a bond graph, its functional groups are found, and the textbook transformation is applied there, so molecule size does not matter: esterification, amide formation, ester hydrolysis and saponification, additions to C=C and C≡C (H₂, X₂, HX with Markovnikov orientation, H₂O), substitution of alkyl halides (OH⁻, NH₃, CN⁻), alcohols with HX and their dehydration (Zaitsev), reduction of C=O, aromatic halogenation and nitration, Diels–Alder, amine salts, and combustion of any organic molecule. Examples: oleic acid + H₂ → stearic acid; cholesterol + Br₂ adds across its ring double bond.
 
-**Reaction Studio.** The ΔG sheet has an Energy tab and a Studio tab. Studio parameters are saved on the device: animation speed (0.1–4×), transition width of the orbital morph between stages (0.3–3×), extra smoothness of that morph (0–100 %), and how strongly the computed path's bend is applied (0–200 %, re-applied live).
+**Reaction Studio.** The ΔG sheet has an Energy tab and a Studio tab. Studio parameters are saved on the device: animation speed (0.1–4×), transition width of the orbital morph between stages (0.3–3×), extra smoothness of that morph (0–100 %), and how strongly the transition-state bend is applied (0–200 %, re-applied live).
 
-**Every reaction animates along computed paths.** Typed reactions follow their computed minimum-energy path; built-in reactions keep their hand-authored stages and timing, while the atoms whose bonds change follow the computed path's bend (spectator atoms keep their authored motion).
+**Every reaction moves along a physical path.** The stages (reactants, intermediates, products) are fixed; the way between them is built from conserved bond order, Pauling bond lengths, transition-state angles and contact distances, and the electron clouds change over exactly while the bonds do. The computed minimum-energy path supplies the transition-state angles wherever a mechanism is known.
 
 Friendly extras: **"Did you mean…?"** suggestions for typos (checked against the local library, then PubChem's autocomplete), **quick-example chips**, a friendly message when you're offline, a **large-molecule warning**, and a **500+ atom** device guard. A successful build updates the URL (`?build=caffeine`), and opening that link re-runs the search, so **you can share any molecule as a link**.
 Every mode (Ultra, Smooth, Spherical, Antimatter…) applies to whatever you build, automatically.
@@ -454,6 +461,25 @@ Every mode (Ultra, Smooth, Spherical, Antimatter…) applies to whatever you bui
 #### Cartesian grid
 XZ and XY reference planes to orient lobes in 3D. Essential for seeing that **px, py, pz** lie along the axes and that **dxy, dxz, dyz** sit between them.
 **Solves:** Orbital orientation is hard to judge in empty space. The grid makes it obvious.
+
+#### Fine tuning (Normal, Ultra, 99% ACCURATE, Mesh)
+
+**Solves:** One fixed look never fits every atom, screen and slide.
+
+At the end of the mode list, **Cloud Studio** always shows the controls that fit the mode you are in:
+
+- **Points:** point count, dot size, smoothing, blur, opacity, contrast, and soft / round / square dots.
+- **Surface (Ultra and Mesh):** opacity, edge glow, detail, line width, fill.
+- **Shape and view:** height, width, cutaway, nucleus size, nucleus glow.
+- **Colour:** brightness, saturation, hue. **Motion:** jitter amount and speed, rotation speed (also backwards).
+
+Changes show at once, stay saved in your browser, and Normal and 99% ACCURATE keep separate settings. Double-tap a slider to reset it, or press RESET. Blur, height and width change the picture only, never the calculation.
+
+**First visit:** Real Image and Diffuse are on and the Cartesian grid is off. Whatever you choose after that is remembered. Tapping Ultra or 99% ACCURATE takes over from Diffuse, and Diffuse returns when you switch it off.
+
+#### Languages in detail
+
+All 13 languages cover the simulator, the labs, the messages, the tooltips and the **PDF report**. In Arabic the page runs right to left, while formulas, numbers and units keep their own order (2 H₂ + O₂ → 2 H₂O, −1.51 eV). Names you type into Build, such as "caffeine", stay in English in the examples.
 
 #### Cloud Studio
 A live sculpting panel for the electron cloud: **density, spread, dot size, brightness, depth, shimmer and jitter speed**, with four one-tap presets and three dot shapes. Make the same atom look like a crisp scientific plate, a soft glow, or a living shimmer.
@@ -496,7 +522,7 @@ Every cloud becomes a single smooth, solid lobe **coloured by the phase of its w
 Shows the whole atom as **one soft, glowing probability cloud** in the style of the landing page.
 
 #### DNA double helix
-A full **B-form DNA** double helix, one complete turn: **10 base pairs, 588 atoms, all-atom detail with explicit hydrogens**, with per-atom orbital clouds (not a schematic ribbon). A **100 base-pair** version is also included.
+A full **B-form DNA** double helix, one complete turn: **10 base pairs, 634 atoms, all-atom detail with explicit hydrogens**, with per-atom orbital clouds (not a schematic ribbon). A **100 base-pair** version is also included. Both are generated from the measured B-DNA nucleotides (fibre diffraction: 36° twist, 3.375 Å rise), with charged phosphates, real double bonds in the bases and 2.85–2.95 Å base-pair hydrogen bonds; no atoms overlap.
 **Solves:** Shows that the molecule of life is built from the same orbitals as everything else.
 
 ### E
@@ -919,7 +945,7 @@ The four quantum numbers, in one line each: **n** sets size and energy, **ℓ** 
 | Elegant look / De Broglie Waves | **Elegant** toolbar button; then **DE BROGLIE WAVES** (light build) sits right under **ULTRA MODE** in the Data panel |
 | Tools | Toolbar icons: Nucleus · Annihilation · Reactions · Compare · Lessons · Recents · Surprise me · Molecule analysis · Colorblind · **Orbital Lab** · **Spherical Harmonic Lab** |
 | Share a molecule | Build it, then copy the URL (`?build=…`) |
-| Atom DFT panel | **DFT** chart button in the toolbar · tabs **Atom**, **Molecule**, **Spectrum**, **Experiments**, **Notebook** · **Esc** closes |
+| DFT lab | **DFT** chart button in the toolbar · tabs **Atom**, **Molecule**, **Spectrum**, **Experiments**, **Notebook** · **Esc** closes |
 | Luxury mode on / off | **✦** button in the toolbar (every page) |
 
 ### Nucleus Explorer
@@ -975,7 +1001,7 @@ Quantum Atom is no longer limited to simplified pictures. In **99% ACCURATE** mo
 - **Atom DFT panel:** the same kind of calculation, with every energy shown. Its LSD and LDA results match the NIST reference data (SRD 141) to within 1 µHa for every atom tested.
 - **DFT lab:** ionization energies and electron affinities computed by ΔSCF, checked against measured values on every upload (Z = 1–36: about 3 % and 0.27 eV mean error).
 - **Molecule DFT:** the same numbers as PySCF to 10⁻¹¹ Ha (156 test cases including open-shell molecules, every upload).
-- **Spectra:** hydrogen exact to 0.002 %; one-outer-electron atoms by DFT, typically 4–9 % in wavelength, checked against the NIST tables on every upload.
+- **Spectra:** hydrogen exact to 0.002 %; one-outer-electron atoms by Dirac–Fock with core polarisation, or by DFT (typically 4–9 % in wavelength), checked against the NIST tables on every upload.
 - **Orbital Lab:** hydrogenic radial functions (exact, with a Z scaling) times exact real or complex spherical harmonics, sampled from |ψ|². Every node count it shows (n − ℓ − 1 radial, ℓ angular) is the true value. It models a **one-electron ion of charge Z**, not a many-electron atom; use 99% ACCURATE for those.
 - **Spherical Harmonic Lab:** the exact Yₗᵐ with Condon–Shortley phase, evaluated on the GPU. L² = ℓ(ℓ+1)ħ² and L_z = mħ are the exact eigenvalues.
 - Orbital clouds are **sampled from quantum probability densities**; point density *is* probability density.
@@ -989,6 +1015,8 @@ Quantum Atom is no longer limited to simplified pictures. In **99% ACCURATE** mo
 - In 99% ACCURATE mode each orbital's 90 % radius is placed on the app's display scale so shells stay visible; shapes and nodes inside an orbital are physical. For molecules the model is valence-bond/Hückel level, not a full ab-initio calculation.
 - Spherical mode is a **schematic** stand-in for lobes. **Helmet** and **De Broglie Waves** are *styles*: the shape underneath is physical, but gloss, lighting, liquid colour and the circulating phase hue are presentation, not measurement.
 - Some molecules are drawn as a **neutral skeleton** where the true structure is resonance-delocalised, and the analysis panel says so.
+- Stages of net reactions are **key intermediates, not elementary steps**; a stage can still change many bonds at once. Hydrogen carried by NAD⁺ is drawn as H₂.
+- In normal mode, atoms inside a reaction are drawn in proportion to their covalent radius; the single-atom and molecule views keep the stylised shell sizes.
 - Reaction animations are **schematic mechanisms**; catalyst surfaces are not drawn, and some multi-bond steps are flagged as "formally forbidden thermally, barrier is a rough estimate".
 - Salts are shown as **gas-phase ion pairs/clusters**, not crystal lattices.
 - Annihilation and the nucleus are **educational visualizations** (for example, pions are not re-absorbed inside the nucleus; gamma-ray colours are a false-colour mapping).
@@ -1090,6 +1118,7 @@ The goal is bigger than a viewer: **a complete virtual physics and chemistry lab
 - ✅ **Spherical Harmonic mode**, with liquid-style **Reaction** and **Annihilation** engines
 - ✅ **Helmet** and **De Broglie Waves** looks, and the **Elegant look** in both themes
 - ✅ **Molecule DFT**: Hartree–Fock, LDA, PBE and B3LYP for molecules in the browser, matching PySCF
+- ✅ **DFT lab completed**: UV-visible spectra (TDDFT), thermochemistry, electron density and electrostatic potential surfaces, line strengths and fine structure
 - ✅ **Computed spectra**: hydrogen exact, alkali and coinage metals by DFT, against NIST, with an energy-level diagram, the orbitals of each line and a Rydberg lesson
 - ✅ **DFT lab**: ionization energies and electron affinities by ΔSCF, experiments across the periodic table with outliers flagged, a notebook with CSV / JSON / PDF export and shareable runs
 - ✅ **Atom DFT panel**: Kohn–Sham DFT for any atom, with energies, orbital energies, convergence, density and screening, verified against NIST to 1 µHa
@@ -1099,8 +1128,7 @@ The goal is bigger than a viewer: **a complete virtual physics and chemistry lab
 - ✅ **13 languages**, switchable instantly
 
 **Next**
-- Line intensities and fine structure in the computed spectra
-- Molecule DFT: thermochemistry, UV-vis spectra (TDDFT), electron density and electrostatic potential surfaces
+- Spectrum: correlation for the d levels of the heavy alkali atoms
 - Electron spin visualization in 3D (today spin appears in the orbital box diagrams)
 - High-resolution screenshot export of the 3D scene
 - Performance and quality presets

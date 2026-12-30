@@ -40911,5 +40911,79 @@ html:not(#qc1):not(#qc2) .qa-c-dialog:is(:focus,:focus-visible){outline:none !im
 html[data-theme-elegant="on"]:not(#a):not(#b):not(#c):not(#d):not(#e):not(#f) #topbar #glassbtn,
 html[data-lux="on"]:not(#a):not(#b):not(#c):not(#d):not(#e):not(#f) #topbar #glassbtn{display:none !important}
 </style>
+<script id="qa-attr-i18n">
+/* tooltips and screen-reader labels of buttons that carry only an icon */
+(function(){
+  var M=[['#elegantbtn','elegant_look',1],['#topbar-logo','home_page',1],['.cmp-close,.hp-x,#sh-close,#ol-close','close',0],['#sh-handle,#sheettoggle','show_or_hide_settings',0],['.rx-clr','clear',0]], D={"en": {"sim.hx.elegant_look": "Elegant look", "sim.hx.home_page": "Home page", "sim.hx.close": "Close", "sim.hx.show_or_hide_settings": "Show or hide settings", "sim.hx.clear": "Clear"}, "de": {"sim.hx.elegant_look": "Eleganter Look", "sim.hx.home_page": "Startseite", "sim.hx.close": "Schließen", "sim.hx.show_or_hide_settings": "Einstellungen ein- oder ausblenden", "sim.hx.clear": "Leeren"}, "fr": {"sim.hx.elegant_look": "Style élégant", "sim.hx.home_page": "Page d’accueil", "sim.hx.close": "Fermer", "sim.hx.show_or_hide_settings": "Afficher ou masquer les réglages", "sim.hx.clear": "Effacer"}, "es": {"sim.hx.elegant_look": "Estilo elegante", "sim.hx.home_page": "Página de inicio", "sim.hx.close": "Cerrar", "sim.hx.show_or_hide_settings": "Mostrar u ocultar ajustes", "sim.hx.clear": "Borrar"}, "it": {"sim.hx.elegant_look": "Stile elegante", "sim.hx.home_page": "Pagina iniziale", "sim.hx.close": "Chiudi", "sim.hx.show_or_hide_settings": "Mostra o nascondi le impostazioni", "sim.hx.clear": "Cancella"}, "el": {"sim.hx.elegant_look": "Κομψή εμφάνιση", "sim.hx.home_page": "Αρχική σελίδα", "sim.hx.close": "Κλείσιμο", "sim.hx.show_or_hide_settings": "Εμφάνιση ή απόκρυψη ρυθμίσεων", "sim.hx.clear": "Καθαρισμός"}, "ru": {"sim.hx.elegant_look": "Элегантный стиль", "sim.hx.home_page": "Главная страница", "sim.hx.close": "Закрыть", "sim.hx.show_or_hide_settings": "Показать или скрыть настройки", "sim.hx.clear": "Очистить"}, "ar": {"sim.hx.elegant_look": "المظهر الأنيق", "sim.hx.home_page": "الصفحة الرئيسية", "sim.hx.close": "إغلاق", "sim.hx.show_or_hide_settings": "إظهار الإعدادات أو إخفاؤها", "sim.hx.clear": "مسح"}, "bn": {"sim.hx.elegant_look": "মার্জিত রূপ", "sim.hx.home_page": "মূল পাতা", "sim.hx.close": "বন্ধ করুন", "sim.hx.show_or_hide_settings": "সেটিং দেখান বা লুকান", "sim.hx.clear": "মুছুন"}, "hi": {"sim.hx.elegant_look": "सुरुचिपूर्ण रूप", "sim.hx.home_page": "मुख्य पृष्ठ", "sim.hx.close": "बंद करें", "sim.hx.show_or_hide_settings": "सेटिंग दिखाएँ या छिपाएँ", "sim.hx.clear": "साफ़ करें"}, "ja": {"sim.hx.elegant_look": "エレガントな外観", "sim.hx.home_page": "ホームページ", "sim.hx.close": "閉じる", "sim.hx.show_or_hide_settings": "設定の表示／非表示", "sim.hx.clear": "消去"}, "ko": {"sim.hx.elegant_look": "우아한 스타일", "sim.hx.home_page": "홈 페이지", "sim.hx.close": "닫기", "sim.hx.show_or_hide_settings": "설정 표시/숨기기", "sim.hx.clear": "지우기"}, "zh": {"sim.hx.elegant_look": "优雅外观", "sim.hx.home_page": "主页", "sim.hx.close": "关闭", "sim.hx.show_or_hide_settings": "显示或隐藏设置", "sim.hx.clear": "清除"}};
+  for(var l in D) QA_I18N.add(l,D[l]);
+  function run(){ M.forEach(function(m){ var v=QA_I18N.t('sim.hx.'+m[1]); [].forEach.call(document.querySelectorAll(m[0]),function(e){ if(e.getAttribute('aria-label')!==v) e.setAttribute('aria-label',v); if(m[2]&&e.title!==v) e.title=v; }); });
+    var h=document.getElementById('shlabbtn'), n=QA_I18N.t('shlab.name'); if(h&&n!=='shlab.name'){ h.title=n; h.setAttribute('aria-label',n); } }
+  /* right-to-left pages: numbers, units and formulas keep their own left-to-right order ("2 H₂ + O₂ → 2 H₂O", "−1.51 eV", "+2") */
+  var AR=/[\u0590-\u08ff]/, q=new Set(), on=false, mo=null;
+  function off(e){ e.style.unicodeBidi=''; e.style.textAlign=''; e.style.direction=''; delete e.dataset.ltr; }
+  function fix(n){ var e=n.nodeType===3?n.parentElement:n; if(!e||!e.isConnected||/^(SCRIPT|STYLE|TEXTAREA|INPUT|OPTION|SELECT|CANVAS|BDI)$/.test(e.tagName)||e.closest('svg,#labels')) return;
+    var s=e.textContent, c; if(!s||s.length>400) return;
+    var P=/^SU[BP]$/.test(e.tagName)?e.parentElement:e; if(P&&AR.test(P.textContent)&&P.querySelector('sup,sub')) return;     // an equation next to its Arabic label: the page lays it out itself
+    if(e.dataset.ltr&&AR.test(s)) off(e);
+    c=getComputedStyle(e); if(c.direction==='ltr') return;                       // already set, by the page or by us
+    if(AR.test(s)||(/flex|grid/.test(c.display)&&e.childElementCount)){            // a number or formula standing between other things: give it its own box
+      var v=n.nodeValue||''; if(n.nodeType===3&&e.childElementCount&&!AR.test(v)&&/[0-9A-Za-z\u0370-\u03ff]/.test(v)&&/[→=+±−×(<>-]/.test(v)){ var w=document.createElement('bdi'); w.dir='ltr'; n.parentNode.insertBefore(w,n); w.appendChild(n); }
+      return; }
+    if(!/[0-9A-Za-z\u0370-\u03ff\u2100-\u214f]/.test(s)) return;
+    while(/^inline$/.test(c.display)&&e.parentElement&&e.parentElement!==document.body&&!AR.test(e.parentElement.textContent)&&!/flex|grid/.test(getComputedStyle(e.parentElement).display)){ e=e.parentElement; c=getComputedStyle(e); }
+    if(c.direction==='ltr'||(/flex|grid/.test(c.display)&&e.childElementCount)) return;
+    if(c.textAlign==='start') e.style.textAlign='right';
+    e.dataset.ltr='1'; e.style.direction='ltr'; e.style.unicodeBidi='isolate'; }
+  window.QA_RTL=function(root){ if(document.documentElement.dir!=='rtl') return; var w=document.createTreeWalker(root,NodeFilter.SHOW_TEXT),n,a=[]; while(n=w.nextNode()) if(n.nodeValue.trim()) a.push(n); a.forEach(fix); };
+  function scan(root){ var w=document.createTreeWalker(root,NodeFilter.SHOW_TEXT),n; while(n=w.nextNode()) if(n.nodeValue.trim()) q.add(n); go(); }
+  function go(){ if(on) return; on=true; requestAnimationFrame(function(){ on=false; var a=[]; q.forEach(function(n){a.push(n);}); q.clear(); a.forEach(fix); }); }
+  function rtl(){ var r=document.documentElement.dir==='rtl';
+    if(r&&!mo){ mo=new MutationObserver(function(l){ l.forEach(function(m){ if(m.type==='characterData') q.add(m.target); else { m.addedNodes.forEach(function(n){ if(n.nodeType===3) q.add(n); else if(n.nodeType===1) scan(n); }); } }); if(q.size) go(); }); mo.observe(document.body,{subtree:true,childList:true,characterData:true}); scan(document.body); }
+    else if(!r&&mo){ mo.disconnect(); mo=null; document.querySelectorAll('[data-ltr]').forEach(off); } }
+  addEventListener('load',rtl); addEventListener('qa:langchange',function(){ setTimeout(rtl,80); }); rtl();
+  addEventListener('qa:langchange',function(){ setTimeout(run,60); }); addEventListener('load',run); document.addEventListener('click',function(){ setTimeout(run,250); }); run();
+})();
+</script>
+<style id="qa-ui-pass">
+
+html:not(#u1):not(#u2):not(#u3):not(#u4):not(#u5):not(#u6):not(#u7):not(#u8):not(#u9) #onboard-card{max-width:380px;padding:28px 26px 24px !important;border-radius:20px}
+html:not(#u1):not(#u2):not(#u3):not(#u4):not(#u5):not(#u6):not(#u7):not(#u8):not(#u9) #onboard-card h3{font-size:19px;line-height:1.35;margin:0 0 18px}
+html:not(#u1):not(#u2):not(#u3):not(#u4):not(#u5):not(#u6):not(#u7):not(#u8):not(#u9) #onboard-card ul{gap:14px;margin:0 0 24px}
+html:not(#u1):not(#u2):not(#u3):not(#u4):not(#u5):not(#u6):not(#u7):not(#u8):not(#u9) #onboard-card li{font-size:14px;line-height:1.55;gap:12px;letter-spacing:0}
+html:not(#u1):not(#u2):not(#u3):not(#u4):not(#u5):not(#u6):not(#u7):not(#u8):not(#u9) #onboard-btn{min-height:46px;font-size:14px;border-radius:12px}
+html:not(#u1):not(#u2):not(#u3):not(#u4):not(#u5):not(#u6):not(#u7):not(#u8):not(#u9) #onboard-foot{margin-top:16px;font-size:13px;line-height:1.5;letter-spacing:0}
+
+html:not(#u1):not(#u2):not(#u3):not(#u4):not(#u5):not(#u6):not(#u7):not(#u8):not(#u9) body:has(#onboard:not(.hide),#elpanel.open,#legend-pop.open) .qai-fab{opacity:0 !important;pointer-events:none !important}
+html:not(#u1):not(#u2):not(#u3):not(#u4):not(#u5):not(#u6):not(#u7):not(#u8):not(#u9) #legend-pop{padding:14px 18px !important;border-radius:14px}
+html:not(#u1):not(#u2):not(#u3):not(#u4):not(#u5):not(#u6):not(#u7):not(#u8):not(#u9) #legend-pop .lgitem{font-size:13.5px;line-height:1.4;padding:6px 0;gap:12px;letter-spacing:0}
+html:not(#u1):not(#u2):not(#u3):not(#u4):not(#u5):not(#u6):not(#u7):not(#u8):not(#u9) #elpanel-head{padding:16px;gap:12px}
+html:not(#u1):not(#u2):not(#u3):not(#u4):not(#u5):not(#u6):not(#u7):not(#u8):not(#u9) #elsearch{box-sizing:border-box;height:44px;padding:0 14px !important;font-size:16px !important;line-height:normal !important;letter-spacing:0 !important;border-radius:12px}
+html:not(#u1):not(#u2):not(#u3):not(#u4):not(#u5):not(#u6):not(#u7):not(#u8):not(#u9) #elclose{flex:none}
+@media (min-width:641px){html:not(#u1):not(#u2):not(#u3):not(#u4):not(#u5):not(#u6):not(#u7):not(#u8):not(#u9) #elsearch{font-size:14px !important}}
+html:not(#u1):not(#u2):not(#u3):not(#u4):not(#u5):not(#u6):not(#u7):not(#u8):not(#u9) #ellist{padding:10px 10px 18px}
+html:not(#u1):not(#u2):not(#u3):not(#u4):not(#u5):not(#u6):not(#u7):not(#u8):not(#u9) .elrow{padding:0 12px;min-height:44px;gap:12px;font-size:14px;letter-spacing:0;border-radius:10px}
+html:not(#u1):not(#u2):not(#u3):not(#u4):not(#u5):not(#u6):not(#u7):not(#u8):not(#u9) .elrow :is(.z,.cnt){font-size:12.5px;font-variant-numeric:tabular-nums}
+html:not(#u1):not(#u2):not(#u3):not(#u4):not(#u5):not(#u6):not(#u7):not(#u8):not(#u9) .elrow .sym{width:32px;font-size:15px}
+html:not(#u1):not(#u2):not(#u3):not(#u4):not(#u5):not(#u6):not(#u7):not(#u8):not(#u9) #infoline{font-size:14px !important;line-height:1.65 !important}
+html:not(#u1):not(#u2):not(#u3):not(#u4):not(#u5):not(#u6):not(#u7):not(#u8):not(#u9) #excrow{gap:10px}
+html:not(#u1):not(#u2):not(#u3):not(#u4):not(#u5):not(#u6):not(#u7):not(#u8):not(#u9) #excrow .exc-head{font-size:12px;letter-spacing:.06em}
+html:not(#u1):not(#u2):not(#u3):not(#u4):not(#u5):not(#u6):not(#u7):not(#u8):not(#u9) #excrow .exc-chips{gap:8px;padding:2px 0 4px}
+html:not(#u1):not(#u2):not(#u3):not(#u4):not(#u5):not(#u6):not(#u7):not(#u8):not(#u9) #excrow .exc-chip{padding:8px 14px;font-size:13px;line-height:1.3}
+html:not(#u1):not(#u2):not(#u3):not(#u4):not(#u5):not(#u6):not(#u7):not(#u8):not(#u9) #excrow .exc-chip span{font-size:12px}
+html:not(#u1):not(#u2):not(#u3):not(#u4):not(#u5):not(#u6):not(#u7):not(#u8):not(#u9) #excrow>:not(.exc-head,.exc-chips){font-size:14px;line-height:1.6}
+html:not(#u1):not(#u2):not(#u3):not(#u4):not(#u5):not(#u6):not(#u7):not(#u8):not(#u9) #zoomrow{min-height:44px;gap:14px !important}
+html:not(#u1):not(#u2):not(#u3):not(#u4):not(#u5):not(#u6):not(#u7):not(#u8):not(#u9) #zsl{-webkit-appearance:none;appearance:none;height:24px !important;background:none !important;border:0 !important;box-shadow:none !important}
+html:not(#u1):not(#u2):not(#u3):not(#u4):not(#u5):not(#u6):not(#u7):not(#u8):not(#u9) #zsl::-webkit-slider-runnable-track{height:5px;border-radius:3px;background:rgba(var(--nk),.26)}
+html:not(#u1):not(#u2):not(#u3):not(#u4):not(#u5):not(#u6):not(#u7):not(#u8):not(#u9) #zsl::-moz-range-track{height:5px;border-radius:3px;background:rgba(var(--nk),.26)}
+html:not(#u1):not(#u2):not(#u3):not(#u4):not(#u5):not(#u6):not(#u7):not(#u8):not(#u9) #zsl::-webkit-slider-thumb{-webkit-appearance:none;width:22px;height:22px;margin-top:-8.5px;border-radius:50%;background:rgb(var(--nk));border:2px solid #fff;box-shadow:0 2px 6px rgba(0,0,0,.3)}
+html:not(#u1):not(#u2):not(#u3):not(#u4):not(#u5):not(#u6):not(#u7):not(#u8):not(#u9) #zsl::-moz-range-thumb{width:18px;height:18px;border-radius:50%;background:rgb(var(--nk));border:2px solid #fff;box-shadow:0 2px 6px rgba(0,0,0,.3)}
+
+html:not(#u1):not(#u2):not(#u3):not(#u4):not(#u5):not(#u6):not(#u7):not(#u8):not(#u9){--nk:105,82,224}html:not(#u1):not(#u2):not(#u3):not(#u4):not(#u5):not(#u6):not(#u7):not(#u8):not(#u9)[data-theme-elegant="on"]{--nk:236,95,158}html:not(#u1):not(#u2):not(#u3):not(#u4):not(#u5):not(#u6):not(#u7):not(#u8):not(#u9)[data-lux="on"]{--nk:94,92,230}
+html:not(#u1):not(#u2):not(#u3):not(#u4):not(#u5):not(#u6):not(#u7):not(#u8):not(#u9)[data-glass="off"] #tb-badge{color:#fff !important}
+html:not(#u1):not(#u2):not(#u3):not(#u4):not(#u5):not(#u6):not(#u7):not(#u8):not(#u9)[data-theme-elegant="on"] :is(#infoline,#excrow,#excrow *,.elrow,.elrow .nm,.elrow .cnt,.elrow .z,#elsearch,#legend-pop,#onboard-card li,#onboard-foot,#onboard-btn,#back-link,#elbtn,.tgbtn,#zval,#nx-elrow small,#nx-elrow p){font-family:"Inter",system-ui,-apple-system,"Segoe UI",sans-serif !important;letter-spacing:0 !important}
+@media (min-width:641px){html:not(#u1):not(#u2):not(#u3):not(#u4):not(#u5):not(#u6):not(#u7):not(#u8):not(#u9) #topbar>#tb-title{margin-right:auto !important}}
+html:not(#u1):not(#u2):not(#u3):not(#u4):not(#u5):not(#u6):not(#u7):not(#u8):not(#u9) #elsearch{font-family:"Inter",system-ui,-apple-system,"Segoe UI",sans-serif !important}
+html:not(#u1):not(#u2):not(#u3):not(#u4):not(#u5):not(#u6):not(#u7):not(#u8):not(#u9) #botbar{row-gap:16px !important}
+</style>
 </body>
 </html>
