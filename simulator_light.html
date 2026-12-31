@@ -35161,12 +35161,20 @@ function HXS(s){return '<span data-i18n="'+HXK(s)+'">'+HX(s)+'</span>';}
   // total π-electron count must be 4n+2. An sp3 atom anywhere in the ring
   // (cyclohexane, cyclohexene, cyclopentadiene's CH2 ...) disqualifies it.
   // Hand-authored `aromaticRings` still pass through untouched.
+  //
+  // Universal version: bonds to metals are set aside first (so haem, chlorophyll and ferrocene keep their
+  // organic rings), macrocycles are tested as one π system (porphyrins, phthalocyanines, annulenes), and
+  // fused groups of two or three rings are tested together (azulene, flavins).
   const _aromaticCache = new WeakMap();
+  const isMetalZ = Z => (Z >= 21 && Z <= 31) || (Z >= 39 && Z <= 50) || (Z >= 57 && Z <= 83) || Z >= 87 || [3, 4, 11, 12, 13, 19, 20, 37, 38, 55, 56].includes(Z);
   function perceiveAromaticRings(mol) {
-    const n = mol.atoms.length;
+    const n = mol.atoms.length, ZZ = mol.atoms.map(a => a.Z);
     const orderOf = b => (b.length > 2 && b[2] != null) ? b[2] : 1;
-    const cov = [];
-    mol.bonds.forEach(b => { const o = orderOf(b); if (o > 0) cov.push([b[0], b[1], o]); }); // order 0 = ionic contact, not a ring bond
+    const cov = [], onMetal = new Set();
+    mol.bonds.forEach(b => { const o = orderOf(b); if (o <= 0) return; // order 0 = ionic contact, not a ring bond
+      const mi = isMetalZ(ZZ[b[0]]), mj = isMetalZ(ZZ[b[1]]);
+      if (mi || mj) { if (!mi) onMetal.add(b[0]); if (!mj) onMetal.add(b[1]); return; }
+      cov.push([b[0], b[1], o]); });
     if (cov.length < 3) return [];
     const rings = Ring.findRings({ atoms: mol.atoms, bonds: cov }).slice();
     if (!rings.length) return [];
@@ -35189,21 +35197,29 @@ function HXS(s){return '<span data-i18n="'+HXK(s)+'">'+HX(s)+'</span>';}
     // π electrons atom `a` donates, given the set of atoms treated as "in
     // the ring system"; null = this atom cannot take part in a π ring.
     function piElectrons(a, sys, ext) {
-      const Z = mol.atoms[a].Z, q = mol.atoms[a].formalCharge || mol.atoms[a].perceptionCharge || 0;
-      const bonds = nb[a];
-      const dbl = bonds.filter(x => x.o === 2);
-      if (dbl.length > 1 || bonds.some(x => x.o === 3)) return null; // sp / cumulated
-      if (dbl.length === 1) {
-        if (sys.has(dbl[0].to)) return 1;       // endocyclic C=C / C=N / N=C
-        // A Kekulé structure can put a fusion atom's double bond in the NEIGHBOURING
-        // fused ring (pyrene, phenanthrene ...) — still this ring's π system.
-        if (ext && ext.has(dbl[0].to) && Z === 6) return 1;
-        return Z === 6 ? 0 : null;              // exocyclic C=O / C=C: p-orbital polarized out of the ring (pyridone, tropone, quinone)
+      const Z = ZZ[a], q = mol.atoms[a].formalCharge || mol.atoms[a].perceptionCharge || 0;
+      const bonds = nb[a], deg = bonds.length, m = onMetal.has(a);
+      const inSys = x => sys.has(x.to) || !!(ext && ext.has(x.to));   // a Kekulé drawing may put the double bond of a fusion atom in the NEIGHBOURING ring
+      const dbl = bonds.filter(x => x.o === 2), tri = bonds.find(x => x.o === 3);
+      if (tri) return deg === 2 && sys.has(tri.to) ? 1 : null;         // arynes: the second π bond lies in the ring plane
+      if (dbl.length > 1) {
+        const inside = dbl.filter(inSys);
+        if ((Z === 16 || Z === 34) && deg === 2 && inside.length === 2) return 2;         // N=S=N drawing of benzothiadiazole
+        if (Z === 7 && deg === 3 && inside.length === 1 && dbl.length === 2 && dbl.some(x => ZZ[x.to] === 8 && nb[x.to].length === 1)) return 1; // N-oxide drawn as N=O
+        return null;                                                   // sp / cumulated
       }
-      if (Z === 6) return q === -1 ? 2 : q === 1 ? 0 : null; // neutral sp3 carbon breaks conjugation
-      if (Z === 5) return bonds.length === 3 ? 0 : null;     // sp2 boron: empty p
-      if (Z === 7) return (bonds.length <= 3 && q <= 0) ? 2 : null;           // pyrrole-type N / amide N / N-
-      if (Z === 8 || Z === 16 || Z === 34) return (bonds.length === 2 && q === 0) ? 2 : null; // furan O, thiophene S, selenophene
+      if (Z >= 13 && deg > 3) return null;                             // phosphazenes, sulfones ...
+      if (dbl.length === 1) {
+        if ((Z === 16 || Z === 34 || Z === 52) && deg > 2) return null;// sulfoxides, ylides
+        if (inSys(dbl[0])) return 1;                                   // C=C / C=N / N=C / C=O+ of the ring
+        if (Z !== 6) return null;
+        const z = ZZ[dbl[0].to];
+        return z === 8 || z === 7 || z === 16 || z === 34 ? 0 : null;  // exocyclic C=O, C=N, C=S: p orbital polarized out of the ring (pyridone, tropone); exocyclic C=C stays localized (fulvene, TTF)
+      }
+      if (Z === 6) return deg > 3 ? null : q === -1 ? 2 : q === 1 ? 0 : (m && deg === 3 && bonds.filter(x => ZZ[x.to] === 1).length < 2) ? 2 : null; // neutral sp3 carbon breaks conjugation; a cyclopentadienyl carbon on a metal does not
+      if (Z === 5) return deg === 3 ? 0 : null;                        // sp2 boron: empty p
+      if (Z === 7) return deg <= 3 - (m && deg === 3 ? 1 : 0) && (q <= 0 || m) ? 2 : null;   // pyrrole-type N / amide N / N-
+      if (Z === 8 || Z === 16 || Z === 34 || Z === 52) return deg === 2 && (q === 0 || m) ? 2 : null; // furan O, thiophene S, selenophene, tellurophene
       return null;
     }
     // atoms of rings fused to (sharing a bond with) the given ring(s)
@@ -35216,26 +35232,48 @@ function HXS(s){return '<span data-i18n="'+HXK(s)+'">'+HX(s)+'</span>';}
       });
       return ext;
     }
+    // a ring carbon whose double bond leads to an enolate carbon outside (C=C–O⁻, chlorophyll) is a carbanion in the other
+    // resonance form and then gives two electrons
+    const enolate = (a, sys) => ZZ[a] === 6 && nb[a].some(x => x.o === 2 && !sys.has(x.to) && ZZ[x.to] === 6 && nb[x.to].some(y => y.o === 1 && y.to !== a && (ZZ[y.to] === 8 || ZZ[y.to] === 7) && (mol.atoms[y.to].formalCharge || mol.atoms[y.to].perceptionCharge || 0) < 0));
     function huckel(atomSet) {
-      let e = 0;
+      let e = 0, alt = 0;
       const ext = fusedNeighbours(atomSet);
-      for (const a of atomSet) { const p = piElectrons(a, atomSet, ext); if (p === null) return false; e += p; }
-      return e >= 2 && (e - 2) % 4 === 0;
+      for (const a of atomSet) { let p = piElectrons(a, atomSet, ext); const en = enolate(a, atomSet); if (p === null && !en) return false; if (en) alt++; e += p === null ? 1 : p; }
+      if (!alt && atomSet.size > 7 && [...ext].some(x => ZZ[x] === 6 && nb[x].some(y => y.o === 2) && nb[x].some(y => y.o === 1 && ZZ[y.to] === 8 && (mol.atoms[y.to].formalCharge || mol.atoms[y.to].perceptionCharge || 0) < 0))) alt = 1;   // ring E of the chlorophylls
+      return e >= 2 && ((e - 2) % 4 === 0 || (alt === 1 && (e - 1) % 4 === 0));
+    }
+    // distance of the ring atoms from their best plane (Å, rms): a large ring is only aromatic when it is nearly flat
+    function flatEnough(r) {
+      const X = mol.realXyz; if (!X || r.some(i => !X[i])) return true;
+      const c = [0, 1, 2].map(k => r.reduce((s, i) => s + X[i][k], 0) / r.length), N = [0, 0, 0];
+      r.forEach((i, k) => { const p = X[i].map((v, t) => v - c[t]), q = X[r[(k + 1) % r.length]].map((v, t) => v - c[t]);
+        N[0] += p[1] * q[2] - p[2] * q[1]; N[1] += p[2] * q[0] - p[0] * q[2]; N[2] += p[0] * q[1] - p[1] * q[0]; });
+      const l = Math.hypot(...N) || 1;
+      return Math.sqrt(r.reduce((s, i) => { const d = X[i].reduce((t, v, k) => t + (v - c[k]) * N[k] / l, 0); return s + d * d; }, 0) / r.length) < 0.45;
     }
 
-    const flags = rings.map(r => r.length >= 3 && r.length <= 7 && huckel(new Set(r)));
-    // Fused pairs that are aromatic only as a system (azulene: 5+7 ring, 10 π e-)
-    for (let a = 0; a < rings.length; a++) {
-      for (let b = a + 1; b < rings.length; b++) {
-        if (flags[a] && flags[b]) continue;
-        if (rings[a].length > 7 || rings[b].length > 7) continue;
-        const sa = new Set(rings[a]);
-        const shared = rings[b].filter(x => sa.has(x));
-        if (shared.length !== 2) continue; // must share exactly one bond
-        const union = new Set([...rings[a], ...rings[b]]);
-        if (huckel(union)) { flags[a] = true; flags[b] = true; }
-      }
+    const small = r => r.length <= 7;
+    const flags = rings.map(r => small(r) && huckel(new Set(r)));
+    // Fused groups that are aromatic only as a system (azulene: 5+7 ring, 10 π e-; flavins: three rings)
+    if (rings.length <= 60) {
+      const S = rings.map(r => new Set(r)), idx = rings.map((_, i) => i).filter(i => small(rings[i]));
+      const fused = {}; idx.forEach(i => { fused[i] = idx.filter(j => j !== i && rings[j].filter(x => S[i].has(x)).length === 2); }); // share exactly one bond
+      const test = g => { if (g.every(i => flags[i])) return; const u = new Set(); g.forEach(i => rings[i].forEach(x => u.add(x))); if (huckel(u)) g.forEach(i => { flags[i] = true; }); };
+      idx.forEach(a => fused[a].forEach(b => { if (b > a) test([a, b]); }));
+      idx.forEach(b => { if (!flags[b]) fused[b].forEach(a => fused[b].forEach(c => { if (c > a && !fused[a].includes(c)) test([a, b, c]); })); });
     }
+    // Macrocycles: a ring of eight or more atoms with its own 4n+2 circuit (porphyrins 18, [18]annulene, cyclooctatetraenide 10).
+    // It must close through a double bond of its own, otherwise it is only a string of separate arenes.
+    rings.forEach((r, i) => {
+      if (small(r) || r.length > 60) return;
+      const inSmall = new Set(); rings.forEach((s, k) => { if (small(s) && flags[k]) s.forEach((x, t) => { const y = s[(t + 1) % s.length]; inSmall.add(Math.min(x, y) + '-' + Math.max(x, y)); }); });
+      const own = r.some((x, t) => { const y = r[(t + 1) % r.length]; const b = nb[x].find(v => v.to === y); return b && b.o === 2 && !inSmall.has(Math.min(x, y) + '-' + Math.max(x, y)); });
+      const set = new Set(r);
+      if (!own || !huckel(set) || !flatEnough(r)) return;
+      flags[i] = true;
+      // every five- and six-membered ring that shares the circuit is part of the same delocalized system (the four pyrroles of a porphyrin)
+      rings.forEach((s, k) => { if (!small(s) || flags[k] || s.filter(x => set.has(x)).length < 3) return; const ss = new Set(s), ex = new Set([...set, ...fusedNeighbours(ss)]); if (s.every(x => piElectrons(x, ss, ex) !== null || enolate(x, ss))) flags[k] = true; });
+    });
     return rings.filter((_, i) => flags[i]).map(atoms => ({ atoms }));
   }
   function deriveAromaticRings(mol) {
@@ -37607,7 +37645,31 @@ var QMOL = (function(){
   }
 
   // Symmetric eigen-solver (cyclic Jacobi) → {vals, vecs[col]}
+  // Large π systems (nanotubes, conjugated polymers): Householder tridiagonalisation + implicit QL, far faster than Jacobi sweeps
+  function eigenBig(A){
+    const n=A.length, V=A.map(r=>Float64Array.from(r)), d=new Float64Array(n), e=new Float64Array(n);
+    for(let j=0;j<n;j++) d[j]=V[n-1][j];
+    for(let i=n-1;i>0;i--){ let scale=0,h=0; for(let k=0;k<i;k++) scale+=Math.abs(d[k]);
+      if(scale===0){ e[i]=d[i-1]; for(let j=0;j<i;j++){ d[j]=V[i-1][j]; V[i][j]=0; V[j][i]=0; } }
+      else { for(let k=0;k<i;k++){ d[k]/=scale; h+=d[k]*d[k]; } let f=d[i-1], g=Math.sqrt(h); if(f>0) g=-g; e[i]=scale*g; h-=f*g; d[i-1]=f-g; for(let j=0;j<i;j++) e[j]=0;
+        for(let j=0;j<i;j++){ f=d[j]; V[j][i]=f; g=e[j]+V[j][j]*f; for(let k=j+1;k<=i-1;k++){ g+=V[k][j]*d[k]; e[k]+=V[k][j]*f; } e[j]=g; }
+        f=0; for(let j=0;j<i;j++){ e[j]/=h; f+=e[j]*d[j]; } const hh=f/(h+h); for(let j=0;j<i;j++) e[j]-=hh*d[j];
+        for(let j=0;j<i;j++){ f=d[j]; g=e[j]; for(let k=j;k<=i-1;k++) V[k][j]-=(f*e[k]+g*d[k]); d[j]=V[i-1][j]; V[i][j]=0; } }
+      d[i]=h; }
+    for(let i=0;i<n-1;i++){ V[n-1][i]=V[i][i]; V[i][i]=1; const h=d[i+1]; if(h!==0){ for(let k=0;k<=i;k++) d[k]=V[k][i+1]/h; for(let j=0;j<=i;j++){ let g=0; for(let k=0;k<=i;k++) g+=V[k][i+1]*V[k][j]; for(let k=0;k<=i;k++) V[k][j]-=g*d[k]; } } for(let k=0;k<=i;k++) V[k][i+1]=0; }
+    for(let j=0;j<n;j++){ d[j]=V[n-1][j]; V[n-1][j]=0; } V[n-1][n-1]=1; e[0]=0;
+    for(let i=1;i<n;i++) e[i-1]=e[i]; e[n-1]=0; let f=0,tst1=0; const eps=2.220446e-16;
+    for(let l=0;l<n;l++){ tst1=Math.max(tst1,Math.abs(d[l])+Math.abs(e[l])); let m=l; while(m<n-1){ if(Math.abs(e[m])<=eps*tst1) break; m++; }
+      if(m>l){ let it=0; do{ let g=d[l], p=(d[l+1]-g)/(2*e[l]), r=Math.hypot(p,1); if(p<0) r=-r; d[l]=e[l]/(p+r); d[l+1]=e[l]*(p+r); const dl1=d[l+1]; let h=g-d[l]; for(let i=l+2;i<n;i++) d[i]-=h; f+=h;
+          p=d[m]; let c=1,c2=c,c3=c,s=0,s2=0; const el1=e[l+1];
+          for(let i=m-1;i>=l;i--){ c3=c2;c2=c;s2=s; g=c*e[i]; h=c*p; r=Math.hypot(p,e[i]); e[i+1]=s*r; s=e[i]/r; c=p/r; p=c*d[i]-s*g; d[i+1]=h+s*(c*g+s*d[i]);
+            for(let k=0;k<n;k++){ const vk=V[k]; h=vk[i+1]; vk[i+1]=s*vk[i]+c*h; vk[i]=c*vk[i]-s*h; } }
+          p=-s*s2*c3*el1*e[l]/dl1; e[l]=s*p; d[l]=c*p; } while(Math.abs(e[l])>eps*tst1&&++it<60); }
+      d[l]+=f; e[l]=0; }
+    return {vals:Array.from(d), vec:j=>V.map(r=>r[j])};
+  }
   function jacobi(A){
+    if(A.length>40) return eigenBig(A);
     const n=A.length, a=A.map(r=>r.slice()), V=a.map((r,i)=>r.map((_,j)=>i===j?1:0));
     for(let sweep=0;sweep<100;sweep++){
       let off=0; for(let i=0;i<n;i++) for(let j=i+1;j<n;j++) off+=a[i][j]*a[i][j];
@@ -37786,6 +37848,7 @@ var QMOL = (function(){
     // π systems — Hückel
     S.comps.forEach(c=>{
       const n=c.length; if(!n) return;
+      if(n>130){ bigPi(S,c,info,ro,colorOf,mos,piOrder); return; }
       const H=[]; let ne=0;
       for(let x=0;x<n;x++){ const s=S.slots[c[x]], a=info[s.atom], hp=HUCK[a.Z]||{h1:0};
         ne+=s.e;
@@ -37813,10 +37876,31 @@ var QMOL = (function(){
         const v=vec(j);
         const terms=c.map((sid,x)=>{ const s=S.slots[sid], a=info[s.atom]; return {ao:makeAO(a.pos,'p',ro(a,1),s.axis),c:v[x]}; });
         const a0=info[S.slots[c[0]].atom], col=colorOf(a0);
-        mos.push(makeMO(terms,el,'pi',[col[0]*0.55+0.45*0.35,col[1]*0.55+0.45*0.75,col[2]*0.55+0.45*1.0],'π'));
+        mos.push(makeMO(terms,el,'pi',[...piTint(col)],'π')); { const m=mos[mos.length-1]; m.neg=m.sampler.negRgb=piAccent().neg; }
       }
     });
     return {mos, info:S.info, piOrder};
+  }
+
+  // A π system over more than 130 atoms has hundreds of filled orbitals: draw their SUM, the total π density
+  // ρ = Σ P_rs p_r p_s, with the Hückel density matrix P (solved exactly up to this device's limit; above it P is that of an endless sheet)
+  function bigPi(S,c,info,ro,colorOf,mos,piOrder){
+    const n=c.length, at=new Map(); c.forEach((x,i)=>at.set(x,i)); const e=c.map(x=>S.slots[x].e), ne=e.reduce((a,b)=>a+b,0); let D=e.slice(), P=c.map(()=>new Map());
+    const links=c.map(x=>[...S.adj[x].keys()].map(y=>at.get(y)).filter(y=>y!==undefined));
+    if(n<=QA_DEV.eig){
+      const H=c.map((x,i)=>{ const r=new Array(n).fill(0), s=S.slots[x], a=info[s.atom]; r[i]=[5,6,7,8,16,34].includes(a.Z)?B_HK(a.Z,a.nb.length,s.e):0; S.adj[x].forEach((v,y)=>{ const j=at.get(y); if(j!==undefined) r[j]=v; }); return r; });
+      const {vals,vec}=jacobi(H), od=vals.map((v,i)=>i).sort((i,j)=>vals[j]-vals[i]); D=new Array(n).fill(0); let rem=ne,k=0;
+      while(k<n&&rem>1e-9){ let g=k+1; while(g<n&&Math.abs(vals[od[g]]-vals[od[k]])<1e-7) g++; const put=Math.min(2*(g-k),rem), w=put/(g-k); rem-=put; for(let t=k;t<g;t++){ const v=vec(od[t]); for(let i=0;i<n;i++){ D[i]+=w*v[i]*v[i]; links[i].forEach(j=>{ if(j>i) P[i].set(j,(P[i].get(j)||0)+w*v[i]*v[j]); }); } } k=g; }
+    } else links.forEach((L,i)=>L.forEach(j=>{ if(j>i) P[i].set(j,0.525*Math.sign(S.adj[c[i]].get(c[j]))); }));
+    const full=c.map(()=>new Map()); P.forEach((m,i)=>m.forEach((v,j)=>{ full[i].set(j,v); full[j].set(i,v); const a=S.slots[c[i]].atom, b=S.slots[c[j]].atom; if(a!==b){ const k=a<b?a+'-'+b:b+'-'+a; piOrder[k]=(piOrder[k]||0)+v*Math.sign(S.adj[c[i]].get(c[j])); } }));
+    const ao=c.map(x=>{ const s=S.slots[x], a=info[s.atom]; return makeAO(a.pos,'p',ro(a,1),s.axis); });
+    const near=links.map((L,i)=>{ const s=new Set([i]); L.forEach(j=>{ s.add(j); links[j].forEach(k=>s.add(k)); }); return [...s]; });
+    const cum=[]; let acc=0; D.forEach(v=>{ acc+=Math.max(0,v); cum.push(acc); });
+    const pick=()=>{ const u=Math.random()*acc; let a=0,b=n-1; while(a<b){ const m=(a+b)>>1; if(cum[m]<u) a=m+1; else b=m; } return a; };
+    const val=new Float64Array(n), rho=(L,p)=>{ let q=0,r=0; for(const i of L) val[i]=ao[i].val(p[0],p[1],p[2]); for(const i of L){ const v=val[i]; if(!v) continue; q+=D[i]*v*v; full[i].forEach((w,j)=>{ if(j>i) r+=2*w*v*val[j]; }); } for(const i of L) val[i]=0; return [Math.max(0,q+r),q]; };
+    const fn=function(){ let p; for(let t=0;t<60;t++){ const i=pick(); p=ao[i].sample(); const [r,q]=rho(near[i],p); if(Math.random()*2.3*q<=r) break; } return {x:p[0],y:p[1],z:p[2],a:smoothMode?0.3:0.42}; };
+    fn.exact=true; const all=c.map((x,i)=>i), rgb=piTint(colorOf(info[S.slots[c[0]].atom])), R=ao.reduce((m,a)=>Math.max(m,a.R),0), terms=ao.slice(0,1).map(a=>({ao:a,c:1}));
+    for(let left=ne;left>1e-9;left-=16) mos.push({terms,electrons:Math.min(16,left),kind:'pi',rgb,label:'π',sampler:fn,psi:(x,y,z)=>Math.sqrt(rho(all,[x,y,z])[0]),noSign:true,R});
   }
 
   // atoms whose valence shell is rebuilt as molecular orbitals
@@ -37883,7 +37967,7 @@ var QMOL = (function(){
     const useIso=ultraMode && (mos.length+atomic.length)<=220;
     const res=Math.max(12,Math.round(22*orbitalMeshLOD));
     // total point budget: keep big molecules (DNA) about as heavy as the classic renderer
-    const PT_BUDGET=1.6e6, mf=moleculePointScale*(smoothMode||ultraMode?0.25:1);
+    const PT_BUDGET=QA_DEV.exact, mf=moleculePointScale*(smoothMode||ultraMode?0.25:1);
     let est=0;
     if(!useIso){ atomic.forEach(p=>{ est+=5000*p.e*computeRadiusBoost(Math.min(p.Rp,60))*mf; });
       mos.forEach(mo=>{ est+=5000*mo.electrons*computeRadiusBoost(Math.min(mo.R,60))*mf; }); }
@@ -37908,7 +37992,7 @@ var QMOL = (function(){
       if(useIso){
         const s=isoMO(mo,res);
         const alpha=1.05*Math.pow(10/(mo.R+3),0.22)*0.85, rim=1.2+mo.R*0.008;
-        [[s[1],mo.rgb,1],[s[-1],qwfNegTint(mo.rgb),-1]].forEach(([d,col,ph])=>{
+        [[s[1],mo.rgb,1],[s[-1],mo.neg||qwfNegTint(mo.rgb),-1]].forEach(([d,col,ph])=>{
           if(!d.pos.length) return;
           const geo=new THREE.BufferGeometry();
           geo.setAttribute('position',new THREE.BufferAttribute(d.pos,3));
@@ -37921,7 +38005,7 @@ var QMOL = (function(){
       }
       const count=Math.max(80,Math.round(5000*mo.electrons*boost*mf*ptF));
       grp.add(smoothMode||ultraMode ? makeSmoothPointCloud(count,mo.sampler,mo.rgb)
-                                    : makePointCloud(count,mo.sampler,mo.rgb,mo.psi,false));
+                                    : makePointCloud(count,mo.sampler,mo.rgb,mo.noSign?null:mo.psi,false));
     });
     if(!ultraMode && !smoothMode) mergeGrainyPointClouds(grp);
     grp.userData.qmolCount=mos.length;
@@ -39240,6 +39324,7 @@ function makeNucleus(Z, N, legacySize){
 // Fibonacci-sphere packing and color model as makeNucleus(), so visually
 // identical per-nucleon detail, but 2 draw calls total no matter how many
 // atoms the molecule has.
+const NUCLEON_INSTANCE_GEO_FAR = new THREE.SphereGeometry(1, 7, 5);
 const NUCLEON_INSTANCE_GEO = new THREE.SphereGeometry(1, 16, 16); // unit sphere; real size set per-instance via scale
 function buildInstancedNucleus(atoms){
   const group = new THREE.Group();
@@ -39259,8 +39344,9 @@ function buildInstancedNucleus(atoms){
     color: antimatterMode?0xc724ff:0x2060ff, emissive: antimatterMode?0xa20ee0:0x0033cc, emissiveIntensity: 0.8,
     roughness: 0.25, metalness: 0.2
   });
-  const meshP = totalP>0 ? new THREE.InstancedMesh(NUCLEON_INSTANCE_GEO, matP, totalP) : null;
-  const meshN = totalN>0 ? new THREE.InstancedMesh(NUCLEON_INSTANCE_GEO, matN, totalN) : null;
+  const nucGeo = totalP+totalN>1200 ? NUCLEON_INSTANCE_GEO_FAR : NUCLEON_INSTANCE_GEO;      // thousands of nucleons: fewer facets each
+  const meshP = totalP>0 ? new THREE.InstancedMesh(nucGeo, matP, totalP) : null;
+  const meshN = totalN>0 ? new THREE.InstancedMesh(nucGeo, matN, totalN) : null;
 
   const dummy = new THREE.Object3D();
   let pIdx=0, nIdx=0;
@@ -39751,10 +39837,11 @@ const MOLECULE_POINT_BUDGET = 12e6;
 const APPROX_POINTS_PER_FULL_ATOM = 75000;
 const MOLECULE_DENSITY_HARD_MIN = 0.015;
 function computeMoleculePointScale(atomCount){
-  if(atomCount <= MOLECULE_DENSITY_BASELINE) return window.__qaRxPt||1;
+  const dev=QA_DEV.points/(atomCount*(diffuseMode?2.7e5:1.4e5));           // this device's budget; the Point count slider multiplies it later
+  if(atomCount <= MOLECULE_DENSITY_BASELINE) return window.__qaRxPt||Math.min(1,dev);
   const scale = Math.max(MOLECULE_DENSITY_FLOOR, Math.pow(MOLECULE_DENSITY_BASELINE / atomCount, 0.68));
   const budgetScale = MOLECULE_POINT_BUDGET / (atomCount * APPROX_POINTS_PER_FULL_ATOM);
-  return Math.max(MOLECULE_DENSITY_HARD_MIN*(window.__qaRxPt||1), Math.min(scale, budgetScale)*(window.__qaRxPt||1));
+  return Math.max(Math.min(MOLECULE_DENSITY_HARD_MIN,dev)*(window.__qaRxPt||1), Math.min(scale, budgetScale, dev)*(window.__qaRxPt||1));
 }
 
 // Ultra/Smooth-mode mesh RESOLUTION scale (distinct from the point-density
@@ -39778,7 +39865,7 @@ const ORBITAL_MESH_LOD_FLOOR = 0.28;
 let orbitalMeshLOD = 1; // set once per buildAtom()/buildMolecule() call, read by makeLobeMesh/makeHemisphereLobeMesh/buildUltraCloud
 function computeOrbitalMeshLOD(atomCount){
   if(atomCount <= MOLECULE_DENSITY_BASELINE) return 1;
-  return Math.max(ORBITAL_MESH_LOD_FLOOR, Math.pow(MOLECULE_DENSITY_BASELINE / atomCount, 0.35));
+  return Math.max(atomCount>250?0.11:ORBITAL_MESH_LOD_FLOOR, Math.pow(MOLECULE_DENSITY_BASELINE / atomCount, atomCount>250?0.6:0.35)*(QA_DEV.points<5e6?0.8:1));
 }
 // Segment-count helper: scales a baseline segment count by orbitalMeshLOD,
 // rounds to an integer, and never drops below minSegs (a hand-picked floor
@@ -39854,7 +39941,7 @@ function bubbleMat(rgb, alpha, rimPow){
 function makeLobeMesh(R, axisVec, mat, innerR, peakT){
   const lobeLen = R - innerR;
   const maxW    = lobeLen * 0.35;
-  const segs    = 120;
+  const segs    = orbitalMeshLOD<1?lodSegs(90,10):120;
   const points  = [];
   // peakT lets a caller move where the lobe is widest (default 0.5,
   // i.e. plain sin(pi*t), unchanged for every existing caller). A lower
@@ -40537,12 +40624,12 @@ function makePointCloud(count,sampler,rgb,signFn,excited){
   const alp=new Float32Array(count);
   const[r,g,b]=rgb;
   // Diffuse: sign-coloured inks + positional blur so no lobe has a hard outline (signFn optional; without it all "+").
-  const dif=diffuseMode, pal=dif?diffusePalette(excited,realMode?rgb:null):null;
+  const dif=diffuseMode, pal=dif?(sampler.pi?{pos:rgb,neg:rgb}:diffusePalette(excited,realMode?rgb:null)):null;
   const n01=()=>(Math.random()+Math.random()+Math.random()-1.5)*2; // ~N(0,1), cheaper than Box-Muller
   for(let i=0;i<count;i++){
     const pt=sampler(i);
     let x=pt.x,y=pt.y,z=pt.z, cr=r,cg=g,cb=b, a=1.0;
-    if(!dif && sampler.exact && signFn && signFn(x,y,z)<0){ const nt=qwfNegTint([cr,cg,cb]); cr=nt[0]; cg=nt[1]; cb=nt[2]; } // − phase of ψ
+    if(!dif && sampler.exact && signFn && signFn(x,y,z)<0){ const nt=sampler.negRgb||qwfNegTint([cr,cg,cb]); cr=nt[0]; cg=nt[1]; cb=nt[2]; } // − phase of ψ
     if(dif){
       const c=(signFn&&signFn(x,y,z)<0)?pal.neg:pal.pos;
       cr=c[0];cg=c[1];cb=c[2];
@@ -41845,19 +41932,48 @@ function buildHybridPMesh(orb, hybridInfo){
 // the ring normal) — no center/u/v baked in, so the whole cloud can be
 // spun later by just rotating its parent group (see applyRingFrame /
 // PI_SPIN_SPEED) instead of re-sampling every point every frame.
-function sampleAromaticPiLobeLocal(ringRadius, tubeHalfWidth, height, signDir, innerR, splay){
-  const theta = Math.random()*2*Math.PI;
+//
+// `ring` (see aromaticRingShape) gives the centre line of the cloud: a circle through the atoms for a regular
+// ring, or the real path from atom to atom when the ring is not round (porphyrin circuits, annulenes, bent arenes),
+// so the cloud always sits exactly over the ring atoms.
+function sampleAromaticPiLobeLocal(ring, height, signDir, innerR){
   const t = Math.random();
   // Same nodal gap sampleP_lobe already uses for an ordinary p orbital:
   // the lobe starts at innerR (not the plane itself) so the upper/lower
   // donuts don't touch — a real node, not a filled-in seam.
   const axial = (innerR + t*(height-innerR))*signDir;
-  const bulge = tubeHalfWidth*Math.sin(t*Math.PI*0.85);
+  const bulge = ring.tube*Math.sin(t*Math.PI*0.85);
   const rOut = bulge*(Math.random()*2-1);
-  const rho = Math.max(0, ringRadius+rOut+axial*(splay||0));
-  const a = Math.exp(-Math.pow(t-0.5,2)*8.0);
-  return { x: rho*Math.cos(theta), y: axial, z: rho*Math.sin(theta), a };
+  const p = ring.at(Math.random(), rOut+axial*ring.splay);
+  return { x: p[0], y: p[1]+axial, z: p[2], a: Math.exp(-Math.pow(t-0.5,2)*8.0) };
 }
+// Centre line of a ring in its own frame (x along u, y along the normal, z along u×normal).
+// at(s, out): the point at fraction s of the way round, moved `out` away from the ring centre in the ring plane.
+function aromaticRingShape(ringPositions, frame){
+  const {center,u,normal,ringRadius,splay}=frame, n=ringPositions.length, w=new THREE.Vector3().crossVectors(u,normal), d=new THREE.Vector3();
+  const L=ringPositions.map(p=>{ d.subVectors(p,center); return [d.dot(u),d.dot(normal),d.dot(w)]; });
+  const edge=L.reduce((s,p,i)=>{ const q=L[(i+1)%n]; return s+Math.hypot(p[0]-q[0],p[1]-q[1],p[2]-q[2]); },0)/n;
+  const tube=0.32*Math.min(ringRadius,edge*1.05);
+  const dev=Math.max(...L.map(p=>Math.max(Math.abs(Math.hypot(p[0],p[2])-ringRadius),Math.abs(p[1]))));
+  if(dev<=ringRadius*0.12) return {round:true, tube, splay, n, at(s,out){ const th=s*2*Math.PI, r=Math.max(0,ringRadius+out); return [r*Math.cos(th),0,r*Math.sin(th)]; }};
+  let area=0; L.forEach((p,i)=>{ const q=L[(i+1)%n]; area+=p[0]*q[2]-p[2]*q[0]; }); const turn=area>0?1:-1;
+  return {round:false, tube, splay, n, at(s,out){                 // closed Catmull–Rom curve through every ring atom
+    const f=(s%1)*n, i=Math.floor(f)%n, t=f-Math.floor(f), a=L[(i+n-1)%n], b=L[i], c=L[(i+1)%n], e=L[(i+2)%n], P=[0,0,0], T=[0,0,0];
+    for(let k=0;k<3;k++){ const m0=(c[k]-a[k])/2, m1=(e[k]-b[k])/2, A=2*b[k]-2*c[k]+m0+m1, B=-3*b[k]+3*c[k]-2*m0-m1; P[k]=((A*t+B)*t+m0)*t+b[k]; T[k]=(3*A*t+2*B)*t+m0; }
+    const l=Math.hypot(T[0],T[2])||1; P[0]+=out*turn*T[2]/l; P[2]-=out*turn*T[0]/l; return P; }};
+}
+// The p orbital whose size the ring cloud takes: the most common ring element (carbon in a tie), never whichever atom happens
+// to come first (thiophene drawn from its sulfur used to get a sulfur-sized cloud).
+function aromaticRingOrbital(Zs){
+  const cnt={}; Zs.forEach(z=>{ cnt[z]=(cnt[z]||0)+1; });
+  const Z=+Object.keys(cnt).sort((a,b)=>(cnt[b]-cnt[a])||(b==6)-(a==6)||a-b)[0];
+  return getConfig(Z).slice(-1)[0];
+}
+// π electrons get their own colour in every mode and theme (classic and 99 % Accurate), so a ring or a C=C cloud never melts
+// into the σ framework around it. pos = the cloud (+ phase), neg = − phase.
+function piAccent(){ return antimatterMode ? {pos:[0.36,0.30,0.88],neg:[0.20,0.55,0.95]} : {pos:[0.90,0.22,0.58],neg:[0.13,0.58,0.92]}; }
+function piTint(c){ const t=piAccent().pos; return c.map((v,k)=>v*0.15+t[k]*0.85); }
+function piRingColor(orb){ return piTint(realMode?realColor(orb.R):orb.rgb); }
 
 // Shared geometry every render mode below derives from: ring centroid,
 // plane normal (from any 3 ring atoms — a planar ring makes every triple
@@ -41910,12 +42026,11 @@ function applyRingFrame(obj,center,u,v,normal){
 
 function buildAromaticPiCloud(ringPositions, orb){
   const wrap=new THREE.Group();
-  const{center,u,v,normal,ringRadius,splay}=aromaticRingFrame(ringPositions);
-  applyRingFrame(wrap,center,u,v,normal);
-  const tubeHalfWidth=ringRadius*0.32;
+  const fr=aromaticRingFrame(ringPositions), ring=aromaticRingShape(ringPositions,fr);
+  applyRingFrame(wrap,fr.center,fr.u,fr.v,fr.normal);
+  wrap.userData.still=!ring.round;          // only a round ring can turn about its axis without leaving its atoms
   const height=orb.R*0.95;
   const innerR=pInnerRadius(orb.n,orb.R);
-  const[r,g,b]=realMode?realColor(orb.R):orb.rgb;
   // moleculePointScale here too (was missing) -- a molecule with many rings
   // (DNA: 30, vs. benzo[a]pyrene's previous max of 5) must scale ring-cloud
   // density down the same way every other per-atom cloud already does, or
@@ -41923,9 +42038,10 @@ function buildAromaticPiCloud(ringPositions, orb){
   // scaling everywhere else. Unscaled, DNA's 30 rings alone add ~3.5M
   // points; with this applied it's ~560K, in line with the previous
   // largest case.
-  const perLobe=Math.round(22000*computeRadiusBoost(orb.R)*moleculePointScale);
+  const perLobe=Math.round(34000*(ringPositions.share||1)*computeRadiusBoost(orb.R)*moleculePointScale*ring.n/6);
   [1,-1].forEach(signDir=>{
-    wrap.add(makePointCloud(perLobe, ()=>sampleAromaticPiLobeLocal(ringRadius,tubeHalfWidth,height,signDir,innerR,splay), [r,g,b]));
+    const smp=()=>sampleAromaticPiLobeLocal(ring,height,signDir,innerR); smp.pi=true;
+    wrap.add(makePointCloud(perLobe, smp, piRingColor(orb)));
   });
   // Collapse this ring's 2 lobes into 1 draw call, same as every atom's
   // per-orbital clouds already do (see mergeGrainyPointClouds above) --
@@ -41941,15 +42057,14 @@ function buildAromaticPiCloud(ringPositions, orb){
 // rendered through the soft smooth shader instead of the grainy one.
 function buildAromaticPiCloudSmooth(ringPositions, orb){
   const wrap=new THREE.Group();
-  const{center,u,v,normal,ringRadius,splay}=aromaticRingFrame(ringPositions);
-  applyRingFrame(wrap,center,u,v,normal);
-  const tubeHalfWidth=ringRadius*0.32;
+  const fr=aromaticRingFrame(ringPositions), ring=aromaticRingShape(ringPositions,fr);
+  applyRingFrame(wrap,fr.center,fr.u,fr.v,fr.normal);
+  wrap.userData.still=!ring.round;
   const height=orb.R*0.95;
   const innerR=pInnerRadius(orb.n,orb.R);
-  const[r,g,b]=realMode?realColor(orb.R):orb.rgb;
-  const perLobe=Math.round(4500*computeRadiusBoost(orb.R)*moleculePointScale);
+  const perLobe=Math.round(4500*(ringPositions.share||1)*computeRadiusBoost(orb.R)*moleculePointScale*ring.n/6);
   [1,-1].forEach(signDir=>{
-    wrap.add(makeSmoothPointCloud(perLobe, ()=>sampleAromaticPiLobeLocal(ringRadius,tubeHalfWidth,height,signDir,innerR,splay), [r,g,b]));
+    wrap.add(makeSmoothPointCloud(perLobe, ()=>sampleAromaticPiLobeLocal(ring,height,signDir,innerR), piRingColor(orb)));
   });
   return wrap;
 }
@@ -42038,8 +42153,8 @@ function buildLocalizedPiCloud(posA, posB, planeNormal, orb, gapMult, tintOverri
   // (which render in pure, untinted atom color) rather than blending into
   // one undifferentiated mass of the same green/etc.
   const dt=tintOverride||[0.65,0.65,1.0];
-  const[r,g,bcol]=realMode?[br,bg,bb]:[br*0.5+dt[0]*0.5, bg*0.5+dt[1]*0.5, bb*0.5+dt[2]*0.5];
-  const perLobe=Math.round(7000*computeRadiusBoost(orb.R));
+  const[r,g,bcol]=realMode?piTint([br,bg,bb]):[br*0.5+dt[0]*0.5, bg*0.5+dt[1]*0.5, bb*0.5+dt[2]*0.5];
+  const perLobe=Math.round(3400*computeRadiusBoost(orb.R)*Math.sqrt(moleculePointScale));   // thinned out in big molecules like every other cloud, or the C=C lobes glare
   [1,-1].forEach(signDir=>{
     wrap.add(makePointCloud(perLobe, ()=>samplePiBondLobeLocal(bondHalfLength,tubeRadius,archHeight,signDir,innerR), [r,g,bcol]));
   });
@@ -42060,7 +42175,7 @@ function buildLocalizedPiCloudSmooth(posA, posB, planeNormal, orb, gapMult, tint
   const innerR=pInnerRadius(orb.n,orb.R)*gapMult; // same root every other lobe on this atom already uses — this is what actually sits near the atom's own inner/core shell, not a bond-length-scaled offset (that was mixing two unrelated unit scales, which is why it floated way out); gapMult widens it for the alkyne pi-cross (see buildLocalizedPiCloud)
   const[br,bg,bb]=realMode?realColor(orb.R):orb.rgb;
   const dt=tintOverride||[0.65,0.65,1.0];
-  const[r,g,bcol]=realMode?[br,bg,bb]:[br*0.5+dt[0]*0.5, bg*0.5+dt[1]*0.5, bb*0.5+dt[2]*0.5];
+  const[r,g,bcol]=realMode?piTint([br,bg,bb]):[br*0.5+dt[0]*0.5, bg*0.5+dt[1]*0.5, bb*0.5+dt[2]*0.5];
   const perLobe=Math.round(1500*computeRadiusBoost(orb.R));
   [1,-1].forEach(signDir=>{
     wrap.add(makeSmoothPointCloud(perLobe, ()=>samplePiBondLobeLocal(bondHalfLength,tubeRadius,archHeight,signDir,innerR), [r,g,bcol]));
@@ -42094,7 +42209,7 @@ function buildLocalizedPiMesh(posA, posB, planeNormal, orb, gapMult, tintOverrid
   const innerR=pInnerRadius(orb.n,orb.R)*gapMult; // same root every other lobe on this atom already uses — this is what actually sits near the atom's own inner/core shell, not a bond-length-scaled offset (that was mixing two unrelated unit scales, which is why it floated way out); gapMult widens it for the alkyne pi-cross (see buildLocalizedPiCloud)
   const[br,bg,bb]=realMode?realColor(orb.R):orb.rgb;
   const dt=tintOverride||[0.65,0.65,1.0];
-  const[cr,cg,cb]=realMode?[br,bg,bb]:[br*0.5+dt[0]*0.5, bg*0.5+dt[1]*0.5, bb*0.5+dt[2]*0.5];
+  const[cr,cg,cb]=realMode?piTint([br,bg,bb]):[br*0.5+dt[0]*0.5, bg*0.5+dt[1]*0.5, bb*0.5+dt[2]*0.5];
   const rimPow=1.2+orb.R*0.008;
   const alpha=1.05*Math.pow(10/(orb.R+3),0.22);
   const mat=bubbleMat([cr,cg,cb], alpha*0.85, rimPow+0.3);
@@ -42213,33 +42328,32 @@ function buildTripleBondSheathMesh(posA, posB, orb){
 // the down lobe is just the same profile with negative Y.
 function buildAromaticPiMesh(ringPositions, orb){
   const wrap=new THREE.Group();
-  const{center,u,v,normal,ringRadius,splay}=aromaticRingFrame(ringPositions);
-  applyRingFrame(wrap,center,u,v,normal);
-  const tubeHalfWidth=ringRadius*0.32;
+  const fr=aromaticRingFrame(ringPositions), ring=aromaticRingShape(ringPositions,fr);
+  applyRingFrame(wrap,fr.center,fr.u,fr.v,fr.normal);
+  wrap.userData.still=!ring.round;
   const height=orb.R*0.95;
   const innerR=pInnerRadius(orb.n,orb.R);
-  const[cr,cg,cb]=realMode?realColor(orb.R):orb.rgb;
   const rimPow=1.2+orb.R*0.008;
   const alpha=1.05*Math.pow(10/(orb.R+3),0.22);
-  const mat=bubbleMat([cr,cg,cb], alpha*0.85, rimPow+0.3);
-  const segs=96;
+  const mat=bubbleMat(piRingColor(orb), alpha*0.85, rimPow+0.3);
+  // Closed tube swept along the ring's centre line: up its outer side, back down its inner side, so it is centred over the
+  // ring atoms. (It used to be the outer half only, a band standing outside the ring.) It starts at innerR, not in the
+  // ring plane: the plane is a node.
+  const M=lodSegs(36,12), N=Math.max(lodSegs(128,20), ring.round?0:ring.n*4);
   [1,-1].forEach(signDir=>{
-    const points=[];
-    // Start the profile at innerR, not the ring plane itself — otherwise
-    // the lathe-revolved mesh comes to a zero-thickness point exactly on
-    // the plane and the upper/lower lobes visually fuse with no node.
-    // signDir flips the whole profile to the other side of the plane —
-    // the wrapper's local Y (=the ring's real normal) already points the
-    // "up" lobe correctly, so no extra per-mesh rotation is needed here.
-    for(let i=0;i<=segs;i++){
-      const t=i/segs;
-      const h=(innerR+t*(height-innerR))*signDir;
-      const rr=tubeHalfWidth*Math.sin(Math.PI*t);
-      points.push(new THREE.Vector2(Math.max(0.001,ringRadius+rr+h*splay), h));
+    const pos=[], idx=[];
+    for(let i=0;i<=N;i++) for(let j=0;j<=M;j++){
+      const a=2*Math.PI*j/M, h=(innerR+(1-Math.cos(a))/2*(height-innerR))*signDir, p=ring.at(i===N?0:i/N, ring.tube*Math.sin(a)+h*ring.splay);
+      pos.push(p[0],p[1]+h,p[2]);
+      if(i<N&&j<M){ const k=i*(M+1)+j; idx.push(k,k+1,k+M+1, k+1,k+M+2,k+M+1); }
     }
-    const geo=new THREE.LatheGeometry(points,lodSegs(128, 20));
-    const mesh=new THREE.Mesh(geo,mat);
-    wrap.add(mesh);
+    const geo=new THREE.BufferGeometry();
+    geo.setAttribute('position',new THREE.BufferAttribute(new Float32Array(pos),3)); geo.setIndex(idx); geo.computeVertexNormals();
+    // the first and last rows of the tube are the same points: give them the same normals so no seam shows
+    const nr=geo.attributes.normal, same=(x,y)=>{ const v=[nr.getX(x)+nr.getX(y),nr.getY(x)+nr.getY(y),nr.getZ(x)+nr.getZ(y)], l=Math.hypot(...v)||1; nr.setXYZ(x,v[0]/l,v[1]/l,v[2]/l); nr.setXYZ(y,v[0]/l,v[1]/l,v[2]/l); };
+    for(let j=0;j<=M;j++) same(j,N*(M+1)+j);
+    for(let i=0;i<=N;i++) same(i*(M+1),i*(M+1)+M);
+    wrap.add(new THREE.Mesh(geo,mat));
   });
   return wrap;
 }
@@ -42346,6 +42460,7 @@ function buildMolecule(key){
   window.__qaRxCompact=false;
   try{
     buildMoleculeImpl(key);
+    try{ qaBatchMolecule(); }catch(e){ console.warn('[batch]',e); }
   }catch(err){
     console.error('[buildMolecule] Failed to render molecule:', key, err);
     if(atomGrp){
@@ -42592,8 +42707,8 @@ function buildMoleculeImpl(key){
         P.pn=piAxisVector((rawBondsByAtom[i]||[]).map(b=>b.dir));
         return P;
       });
-      const ringZ=atoms[ring.atoms[0]].Z;
-      const ringOrb=getConfig(ringZ).slice(-1)[0]; // ring atom's valence p orbital (carbon's 2p for aromatic carbons)
+      if(_aromaticRings.some(q=>q.atoms.length>7)) ringPositions.share=0.8;   // porphyrins: two circuits run over the same atoms
+      const ringOrb=aromaticRingOrbital(ring.atoms.map(i=>atoms[i].Z)); // the ring's typical valence p orbital (carbon's 2p for arenes)
       const piCloud = ultraMode ? buildAromaticPiMesh(ringPositions, ringOrb)
                     : smoothMode ? buildAromaticPiCloudSmooth(ringPositions, ringOrb)
                     : buildAromaticPiCloud(ringPositions, ringOrb);
@@ -44253,6 +44368,7 @@ function bOrientPoints(P, heavy){
   const C=[[0,0,0],[0,0,0],[0,0,0]];
   shape.forEach(p=>{ for(let i=0;i<3;i++) for(let j=0;j<3;j++) C[i][j]+=(p[i]-m[i])*(p[j]-m[j]); });
   const ax=bPrincipalAxes(C);
+  { const d=ax[0][0]*ax[1][0]+ax[0][1]*ax[1][1]+ax[0][2]*ax[1][2]; ax[1]=ax[1].map((v,k)=>v-d*ax[0][k]); const l=Math.hypot(...ax[1])||1; ax[1]=ax[1].map(v=>v/l); }   // exactly perpendicular, or a flat symmetric molecule is sheared
   // deterministic signs: the bulkier end of each axis goes to the positive side
   for(let a=0;a<2;a++){
     let skew=0; shape.forEach(p=>{ const v=(p[0]-m[0])*ax[a][0]+(p[1]-m[1])*ax[a][1]+(p[2]-m[2])*ax[a][2]; skew+=v*v*v; });
@@ -44370,6 +44486,13 @@ function bConvertPubChemRecord(rec, opts){
   // charge (a number): reading that as the list made every ion ("ammonium", "acetate", ...) throw.
   const chargeByAid={}; (Array.isArray(compound.atoms.charge)?compound.atoms.charge:[]).forEach(c=>{ chargeByAid[c.aid]=c.value; });
 
+  let seated=null;
+  if(!(opts&&opts.keep3D) && pos.every(p=>Math.abs(p[2])<1e-6)){
+    const eb=[]; bondList.forEach(b=>{ const i=aidToIdx[b.a1], j=aidToIdx[b.a2]; if(i!==undefined&&j!==undefined&&i!==j) eb.push([i,j,bPubChemOrder(b.order)]); });
+    seated=bSeatMetals(elements,eb,aids.map(a=>chargeByAid[a]||0));
+    if(seated){ seated.bonds.slice(eb.length).forEach(b=>bondList.push({a1:aids[b[0]],a2:aids[b[1]],order:1})); aids.forEach((a,i)=>{ if(seated.q[i]) chargeByAid[a]=seated.q[i]; else delete chargeByAid[a]; });
+      Object.keys(seated.seat).forEach(m=>{ const s=seated.seat[m]; pos[m]=[0,1,2].map(k=>s.reduce((t,i)=>t+pos[i][k],0)/s.length); }); }
+  }
   const adj=aids.map(()=>[]);
   bondList.forEach(b=>{
     const i=aidToIdx[b.a1], j=aidToIdx[b.a2];
@@ -44398,7 +44521,7 @@ function bConvertPubChemRecord(rec, opts){
   if(flat && !(opts&&opts.keep3D) && N<=1500){
     try{
       const eb=[]; bondList.forEach(b=>{ const i=aidToIdx[b.a1], j=aidToIdx[b.a2]; if(i!==undefined && j!==undefined && i!==j) eb.push([i,j,bPubChemOrder(b.order)]); });
-      const P3=bEmbed3D(elements, eb, pos, {zHint:stereo&&stereo.zHint, chiral:stereo&&stereo.chiral, seed:7, q:aids.map(a=>chargeByAid[a]||0)});
+      const P3=bEmbed3D(elements, eb, pos, {zHint:stereo&&stereo.zHint, chiral:stereo&&stereo.chiral, seed:7, extra:seated&&seated.extra, q:aids.map(a=>chargeByAid[a]||0)});
       if(P3 && P3.every(p=>p.every(v=>isFinite(v)))){ pos=P3; flat=false; embedded=true; }
     }catch(e){ console.warn('[Build] 3D builder failed, showing the flat drawing:', e); }
   }
@@ -45078,8 +45201,11 @@ function bEmbed3D(Z, bonds, init, opts){
     if(Z[i]===6&&Z[j]===6){ const a=multi(i)===3||nb[i].length===2&&multi(i)>1, b=multi(j)===3||nb[j].length===2&&multi(j)>1; if(a&&b) return 1.375; if(a||b) return (a?pie(j):pie(i))?1.43:1.46; const p=pie(i), q=pie(j); return p&&q?1.48:p||q?1.507:0; }
     if((Z[i]===1&&Z[j]===6)||(Z[j]===1&&Z[i]===6)){ const c=Z[i]===6?i:j; return nb[c].length===2?1.063:pie(c)?1.085:0; }
     if(nitroN(i)&&nitroN(j)) return 1.77;
+    { const N=Z[i]===7&&Z[j]===6?i:Z[j]===7&&Z[i]===6?j:-1, c=N===i?j:i; if(N>=0&&nb[N].length===4&&!nb[N].some(x=>B3_METAL(Z[x]))) return !pie(c)&&nb[c].filter(x=>Z[x]>1).length===4?1.535:1.50; }   // ammonium C–N
+    { const y=multi(i)===3&&nb[i].length===2&&Z[i]===6?j:multi(j)===3&&nb[j].length===2&&Z[j]===6?i:-1; if(y>=0&&nb[y].length>1){ if(Z[y]===16) return 1.69; if(Z[y]===7) return 1.345; if(Z[y]===8) return 1.29; if(Z[y]===34) return 1.84; } }   // thiocyanates, cyanamides, cyanates
     return 0; };
-  const L=(i,j)=>{ const k=K(i,j); if(opts.lenOverride && opts.lenOverride[k]!==undefined) return opts.lenOverride[k]; const sp=special(i,j,eff[k]); if(sp) return sp; return b3BondLen(Z[i],Z[j],eff[k]!==undefined?eff[k]:ord[k]); };
+  const seatLen={};
+  const L=(i,j)=>{ const k=K(i,j); if(seatLen[k]) return seatLen[k]; if(opts.lenOverride && opts.lenOverride[k]!==undefined) return opts.lenOverride[k]; const sp=special(i,j,eff[k]); if(sp) return sp; return b3BondLen(Z[i],Z[j],eff[k]!==undefined?eff[k]:ord[k]); };
   bonds.forEach(([i,j,o])=>{ if(o!==0 && i!==j) terms2.push([i,j,L(i,j),12]); });
   (opts.extra||[]).forEach(([i,j,d,w])=>terms2.push([i,j,d,w||8]));
   const bonded=(a,b)=>ord[K(a,b)]!==undefined;
@@ -45137,6 +45263,24 @@ function bEmbed3D(Z, bonds, init, opts){
     const rank=j=>(eff[K(c,j)]>1.2?-9:0)+(B_EN[Z[j]]||2), od=m.slice().sort((a,b)=>rank(b)-rank(a)); if(sn===6&&l===1) od.reverse();
     const map={}; od.forEach((j,x)=>{ map[j]=s[x]; }); corner[c]=map; };
   for(let c=0;c<n;c++) polyhedron(c);
+  // conjugated macrocycles: the metal of a haem, chlorophyll or phthalocyanine sits in the middle of its four nitrogens
+  // (square planar, further ligands above and below), and the whole macrocycle is flat
+  const planes=[];
+  try{
+    const mk={atoms:Z.map((z,i)=>({Z:z,formalCharge:Q(i)})),bonds};
+    const ar=EngineBridge.deriveAromaticRings(mk).map(r=>r.atoms), big=ar.filter(r=>r.length>7), sm=ar.filter(r=>r.length<=7);
+    sm.forEach(r=>{ if(r.some(x=>[14,15,32,33,50].includes(Z[x]))) planes.push([r,1]); });
+    let five=null;
+    big.forEach(r=>{ const S=new Set(r), of=sm.filter(q=>q.filter(x=>S.has(x)).length>=3);
+      if(!of.length && !(opts.ez||[]).some(e=>S.has(e.i)&&S.has(e.j))) return;      // an annulene of unstated shape folds as it likes
+      planes.push([[...new Set([...r,...of.flat()])],of.length?5:1]);
+      const Ns=r.filter(x=>Z[x]===7&&(five=five||RingCore.findRings({atoms:mk.atoms,bonds:bonds.filter(b=>b[2]!==0&&!isM(Z[b[0]])&&!isM(Z[b[1]]))}).filter(q=>q.length===5)).some(q=>q.includes(x))); if(Ns.length!==4) return;
+      for(let c=0;c<n;c++){ if(!isM(Z[c]) || nb[c].length>6 || !Ns.every(x=>nb[c].includes(x))) continue;
+        const map={}, D=[[1,0,0],[0,1,0],[-1,0,0],[0,-1,0]], ax=[[0,0,1],[0,0,-1]]; Ns.forEach((x,k)=>{ map[x]=D[k]; }); nb[c].filter(x=>!Ns.includes(x)).forEach((x,k)=>{ map[x]=ax[k]; }); corner[c]=map;
+        // measured metal–nitrogen distances in porphyrins and phthalocyanines (Å)
+        const d={12:2.06,25:2.01,26:2.00,27:1.97,28:1.95,29:1.97,30:2.04,46:2.02,78:2.02,22:2.09,23:2.05,24:2.03,44:2.05,45:2.03,50:2.09,13:2.00,31:2.03}[Z[c]]||2.04;
+        Ns.forEach(x=>{ seatLen[K(c,x)]=d; }); terms2.forEach(t=>{ if(seatLen[K(t[0],t[1])]) t[2]=d; }); } });
+  }catch(e){}
 
   // ideal angle between two neighbours of every centre
   for(let c=0;c<n;c++){
@@ -45169,6 +45313,7 @@ function bEmbed3D(Z, bonds, init, opts){
       for(let a=0;a<k;a++) for(let b=a+1;b<k;b++){ const key=a+','+b, g=rs[key]; let t;
         if(corner[c]){ const u=corner[c][m[a]], w=corner[c][m[b]]; t=Math.acos(Math.max(-1,Math.min(1,u[0]*w[0]+u[1]*w[1]+u[2]*w[2])))*180/Math.PI; }
         else if(metalLike) t = k===2 ? 180 : k===3 ? 120 : 109.47;
+        else if(g>=5 && g<=8 && hyb[c]==='sp') t = g<=6?127:g===7?145:155;                    // arynes and strained cycloalkynes are bent
         else if(g>=3 && g<=8 && hyb[c]!=='sp') t = g===3?60 : g===4?90 : hyb[c]==='sp2' ? (g<=7?180-360/g:125) : g===5?104.5 : g===6?(Z[c]===16||Z[c]===34?99:111) : per3(c)?107.5:113;
         else if(in3) t = hyb[c]==='sp2'?147:117;
         else t=openAngle(c,m[a],m[b]);
@@ -45216,7 +45361,7 @@ function bEmbed3D(Z, bonds, init, opts){
   const tet=b=>0.62*b*b*b;
   (opts.chiral||[]).forEach(ch=>{ const b=(L(ch.c,ch.nb[0])+L(ch.c,ch.nb[1])+L(ch.c,ch.nb[2]))/3; vols.push([ch.c,ch.nb[0],ch.nb[1],ch.nb[2],ch.sign*tet(b)*0.7,8,true]); });
 
-  const tors=[];
+  const tors=[], links=[];
   bonds.forEach(([b,c,o])=>{ if(o!==1 || hyb[b]!=='sp3' || hyb[c]!=='sp3' || Z[b]===1 || Z[c]===1) return;
     if(nb[b].length<2 || nb[c].length<2) return;
     const as=nb[b].filter(x=>x!==c), ds=nb[c].filter(x=>x!==b), w=0.5/(as.length*ds.length);
@@ -45228,7 +45373,8 @@ function bEmbed3D(Z, bonds, init, opts){
   bonds.forEach(([b,c,o])=>{ if(o===0||o===3||Z[b]===1||Z[c]===1||nb[b].length<2||nb[c].length<2) return;
     if(hyb[b]==='hv'||hyb[c]==='hv'||hyb[b]==='m'||hyb[c]==='m'||hyb[b]==='sp'||hyb[c]==='sp') return;
     const p=(tw[K(b,c)]||1)-1; if(p<0.2 || !conj(b) || !conj(c)) return;
-    const as=nb[b].filter(x=>x!==c), ds=nb[c].filter(x=>x!==b), w=(o===2?3:p>0.33||Z[b]===7||Z[c]===7?2.2*p:0.4*p)/(as.length*ds.length);
+    const as=nb[b].filter(x=>x!==c), ds=nb[c].filter(x=>x!==b), w=(o===2?3:p>0.33||Z[b]===7||Z[c]===7?2.2*p:0.9*p)/(as.length*ds.length);
+    if(o===1) links.push([b,c]);
     as.forEach(a=>ds.forEach(d=>{ if(a!==d) tors.push([a,b,c,d,w,2,Math.PI]); }));
     // acids and esters: the O–H / O–R bond lies on the side of the C=O; secondary amides: N–H opposite to it
     [[b,c,as,ds],[c,b,ds,as]].forEach(([x,y,xs,ys])=>{ if(Z[x]!==6) return; const ox=xs.find(a=>termO(x,a)); if(ox===undefined) return;
@@ -45251,6 +45397,9 @@ function bEmbed3D(Z, bonds, init, opts){
     }
   }
 
+  // a closed ball of three-coordinate atoms cannot be flat anywhere: no flatness terms there
+  const ball=n>=20 && n<=140 && nb.every(x=>x.length===3) && !(opts.chiral||[]).length;
+  if(ball){ tors.length=0; vols.length=0; }
   const iters=opts.iters|| (n>250?900:n>80?1150:1500);
   const vol=(Q,c,a,b,d)=>{ const A=[Q[a][0]-Q[c][0],Q[a][1]-Q[c][1],Q[a][2]-Q[c][2]], B=[Q[b][0]-Q[c][0],Q[b][1]-Q[c][1],Q[b][2]-Q[c][2]], C=[Q[d][0]-Q[c][0],Q[d][1]-Q[c][1],Q[d][2]-Q[c][2]];
     const bxc=[B[1]*C[2]-B[2]*C[1],B[2]*C[0]-B[0]*C[2],B[0]*C[1]-B[1]*C[0]], cxa=[C[1]*A[2]-C[2]*A[1],C[2]*A[0]-C[0]*A[2],C[0]*A[1]-C[1]*A[0]], axb=[A[1]*B[2]-A[2]*B[1],A[2]*B[0]-A[0]*B[2],A[0]*B[1]-A[1]*B[0]];
@@ -45281,6 +45430,15 @@ function bEmbed3D(Z, bonds, init, opts){
       const v=[(Q[a][0]-Q[c][0])/la+(Q[b][0]-Q[c][0])/lb, (Q[a][1]-Q[c][1])/la+(Q[b][1]-Q[c][1])/lb, (Q[a][2]-Q[c][2])/la+(Q[b][2]-Q[c][2])/lb];
       E+=w*(v[0]*v[0]+v[1]*v[1]+v[2]*v[2]); if(!G) continue;
       for(let k=0;k<3;k++){ const g=2*w*v[k]; G[a][k]+=g/la; G[b][k]+=g/lb; G[c][k]-=g*(1/la+1/lb); }
+    }
+    for(const [ids,w] of planes){       // flat ring systems: pull every atom to the best plane through all of them
+      const m=ids.length, c=[0,0,0], N=[0,0,0]; ids.forEach(i=>{ for(let k=0;k<3;k++) c[k]+=Q[i][k]/m; });
+      let xx=0,xy=0,xz=0,yy=0,yz=0,zz=0; ids.forEach(i=>{ const x=Q[i][0]-c[0],y=Q[i][1]-c[1],z=Q[i][2]-c[2]; xx+=x*x;xy+=x*y;xz+=x*z;yy+=y*y;yz+=y*z;zz+=z*z; });
+      const s=xx+yy+zz; let v=[.31,.52,.79]; // smallest axis of the scatter matrix: power iteration on (s·1 − A)²
+      const A=[[s-xx,-xy,-xz],[-xy,s-yy,-yz],[-xz,-yz,s-zz]], mul=(a,b)=>a.map(r=>[0,1,2].map(j=>r[0]*b[0][j]+r[1]*b[1][j]+r[2]*b[2][j])); let M=A;
+      for(let t=0;t<6;t++){ M=mul(M,M); const g=Math.max(M[0][0],M[1][1],M[2][2])||1; M=M.map(r=>r.map(x=>x/g)); }
+      v=[0,1,2].map(k=>M[k][0]*v[0]+M[k][1]*v[1]+M[k][2]*v[2]); const l=Math.hypot(...v)||1; for(let k=0;k<3;k++) N[k]=v[k]/l;
+      ids.forEach(i=>{ const d=(Q[i][0]-c[0])*N[0]+(Q[i][1]-c[1])*N[1]+(Q[i][2]-c[2])*N[2]; E+=w*d*d; if(G) for(let k=0;k<3;k++) G[i][k]+=2*w*d*N[k]; });
     }
     lastStructural=E; if(noTors) return E;
     for(const [a,b,c,d,w,tn,tp] of tors){
@@ -45336,6 +45494,13 @@ function bEmbed3D(Z, bonds, init, opts){
   // through-bond distances): it already has the right overall 3D shape for cages and
   // crowded ring systems, where a flat drawing is a poor place to begin.
   function networkStart(mirror){
+    // closed cages (C60, C70, B–N cages): the three slowest vibrations of the bond network are the x, y and z of the ball
+    if(ball){
+      const H=Z.map(()=>new Array(n).fill(0)); nb.forEach((x,i)=>x.forEach(j=>{ H[i][j]=1; }));
+      const {vals,vec}=QMOL.jacobi(H), od=vals.map((v,i)=>i).sort((a,b)=>vals[b]-vals[a]), V=[1,2,3].map(k=>{ const v=vec(od[k]), f=1/Math.sqrt(Math.max(.05,3-vals[od[k]])); return v.map(x=>x*f); });
+      const X=Z.map((_,i)=>V.map(v=>v[i])); let s=0,m=0; nb.forEach((x,i)=>x.forEach(j=>{ s+=Math.hypot(...X[i].map((v,k)=>v-X[j][k])); m++; })); const f=1.45/(s/m);
+      return X.map(p=>[p[0]*f,p[1]*f,p[2]*f*(mirror?-1:1)]);
+    }
     const hop=Z.map(()=>new Array(n).fill(Infinity));
     for(let i=0;i<n;i++){ hop[i][i]=0; const q=[i]; while(q.length){ const x=q.shift(); nb[x].forEach(y=>{ if(hop[i][y]===Infinity){ hop[i][y]=hop[i][x]+1; q.push(y); } }); } }
     let mx=0; hop.forEach(r=>r.forEach(v=>{ if(v<Infinity && v>mx) mx=v; }));
@@ -45360,15 +45525,45 @@ function bEmbed3D(Z, bonds, init, opts){
   // a bond angle forced far open or shut (a crowded group caught in a poor arrangement)
   const bent=Q=>terms2.some(([i,j,t,w])=>w===4&&Math.abs(Math.hypot(Q[i][0]-Q[j][0],Q[i][1]-Q[j][1],Q[i][2]-Q[j][2])-t)>0.2) ||
     (opts.linear||[]).some(([c,a,b])=>{ const u=[0,1,2].map(k=>Q[a][k]-Q[c][k]), w=[0,1,2].map(k=>Q[b][k]-Q[c][k]); return (u[0]*w[0]+u[1]*w[1]+u[2]*w[2])/((Math.hypot(...u)*Math.hypot(...w))||1)>-0.978; });
+  // two atoms pressed closer than any real molecule allows (H···H under 1.8 Å, H···X under 2.1 Å, X···X under 2.6 Å, four or more bonds apart)
+  const tight=Q=>{ let s=0; for(const [i,j,r] of far){ const lim=r===3.0?2.6:r===2.5?2.1:r===2.05?1.8:0; if(!lim) continue; const d=Math.hypot(Q[i][0]-Q[j][0],Q[i][1]-Q[j][1],Q[i][2]-Q[j][2]); if(d<lim) s+=lim-d; } return s; };
+  // A vinyl, carbonyl or aryl group that settled at right angles to the π system it belongs to sits on a saddle point, where nothing
+  // pushes it back: turn it to 35° and let it relax (styrene goes flat, biphenyl keeps its twist)
+  const dihed=(Q,a,b,c,d)=>{ const s=(u,v)=>[0,1,2].map(k=>Q[v][k]-Q[u][k]), x=(u,v)=>[u[1]*v[2]-u[2]*v[1],u[2]*v[0]-u[0]*v[2],u[0]*v[1]-u[1]*v[0]], o=(u,v)=>u[0]*v[0]+u[1]*v[1]+u[2]*v[2], p=s(a,b), q=s(b,c), r=s(c,d), m=x(p,q), n2=x(q,r); return Math.atan2(Math.hypot(...q)*o(p,n2),o(m,n2)); };
+  const untwist=b=>{ let cur=b;
+    for(let round=0;round<2;round++){ const Q=cur.P.map(p=>p.slice()); let any=false;
+      links.forEach(([i,j])=>{ let sd=branchOf(i,j), p=i, c=j; if(sd.has(i)) return; if(sd.size>n/2){ sd=branchOf(j,i); p=j; c=i; }
+        const a=nb[p].find(x=>x!==c), d=nb[c].find(x=>x!==p), f=dihed(Q,a,p,c,d), g=Math.abs(f), h=Math.min(g,Math.PI-g); if(h<0.87) return;
+        const to=(f<0?-1:1)*(g>Math.PI/2?Math.PI-0.61:0.61), t=to-f, u=[0,1,2].map(k=>Q[c][k]-Q[p][k]), l=Math.hypot(...u), e=u.map(v=>v/l), C=Math.cos(t), S=Math.sin(t); any=true;
+        sd.forEach(x=>{ const v=[0,1,2].map(k=>Q[x][k]-Q[c][k]), o=e[0]*v[0]+e[1]*v[1]+e[2]*v[2], w=[e[1]*v[2]-e[2]*v[1],e[2]*v[0]-e[0]*v[2],e[0]*v[1]-e[1]*v[0]]; for(let k=0;k<3;k++) Q[x][k]=Q[c][k]+v[k]*C+w[k]*S+e[k]*o*(1-C); }); });
+      if(!any) break; const r=run(Q); r.bad=chiralBad(r.P); if(r.bad>(cur.bad||0) || r.E>cur.E+1e-3 || clash(r.P)) break; cur=r; }
+    return cur.P; };
   const chiralBad=Q=>(opts.chiral||[]).filter(ch=>{ const v=vol(Q,ch.c,ch.nb[0],ch.nb[1],ch.nb[2])[0]; return ch.sign>0 ? v<=0 : v>=0; }).length;
+  // [14]- and [18]annulene: the flat aromatic shape is the outline of pyrene / coronene, with some hydrogens inside
+  if((n===28||n===36) && !(opts.chiral||[]).length){
+    const r=[0]; if(Z[0]===6) for(;;){ const x=r[r.length-1], y=nb[x].find(v=>Z[v]===6&&!r.includes(v)&&(r.length>1||ord[K(x,v)]===2)); if(y===undefined) break; r.push(y); }
+    if(r.length===n/2 && r.every(x=>Z[x]===6&&nb[x].filter(v=>Z[v]===1).length===1) && nb[r[0]].includes(r[r.length-1])){
+      const T=n===36?'LLRLLRLLRLLRLLRLLR':'LLLRLLRLLLRLLR', S=Z.map(()=>[0,0,0]); let x=0,y=0,a=0; const h=[];
+      const ok=!(opts.ez||[]).some(e=>{ const i=r.indexOf(e.i), j=r.indexOf(e.j); return (T[i]===T[j])!==e.cis && r.includes(e.a)&&r.includes(e.b); });
+      if(ok){
+        r.forEach((c,k)=>{ S[c]=[x,y,0]; const t=T[k]==='L'?1:-1, out=a+(t>0?-60:60)*Math.PI/180; h.push([c,out]); a+=t*Math.PI/3; x+=1.4*Math.cos(a); y+=1.4*Math.sin(a); });
+        h.forEach(([c,o])=>{ const H=nb[c].find(v=>Z[v]===1); S[H]=[S[c][0]+1.08*Math.cos(o),S[c][1]+1.08*Math.sin(o),0]; });
+        planes.length=0; planes.push([r,n===36?1:.12]); const b=run(S); if(!strained(b.P)) return b.P; } }
+  }
   if(!init && n>=4 && n<=400){
     let b1=run(networkStart(false)); b1.bad=chiralBad(b1.P);
     if(b1.bad){ const b2=run(networkStart(true)); b2.bad=chiralBad(b2.P); if(b2.bad<b1.bad || (b2.bad===b1.bad && b2.E<b1.E)) b1=b2; }
-    if(!b1.bad && !clash(b1.P) && !strained(b1.P) && !bent(b1.P)) return b1.P;
+    const good=b=>!b.bad && !clash(b.P) && !strained(b.P) && !bent(b.P);
+    if(good(b1) && tight(b1.P)<0.05) return untwist(b1);
+    if(good(b1)){   // sound but crowded somewhere: try other folds and keep the roomiest
+      const rate=b=>b.bad*100+(good(b)?0:50)+tight(b.P)*12+b.E*0.2;
+      for(let t=0;t<(n<=60?8:n<=130?4:2) && tight(b1.P)>=0.05;t++){ const b2=run(networkStart(t%2===1).map(p=>p.map(v=>v+rnd()*(1+t*.4)))); b2.bad=chiralBad(b2.P); if(rate(b2)<rate(b1)) b1=b2; }
+      return untwist(b1);
+    }
     // still trapped: more starts, keeping the best one (right hands first, then the lowest energy)
     const cost=b=>b.bad*100+(clash(b.P)?40:0)+(strained(b.P)?20:0)+(bent(b.P)?8:0)+b.E*0.2;
     for(let t=0;t<(n<=60?8:n<=130?5:2) && (cost(b1)>=20 || (t<(n<=60?5:3) && bent(b1.P)));t++){ const b2=run(networkStart(t%2===1).map(p=>p.map(v=>v+rnd()*(1+t*.4)))); b2.bad=chiralBad(b2.P); if(cost(b2)<cost(b1)) b1=b2; }
-    if(!b1.bad && !clash(b1.P) && !strained(b1.P)) return b1.P;
+    if(!b1.bad && !clash(b1.P) && !strained(b1.P)) return untwist(b1);
     P.forEach((p,i)=>{ p[0]=b1.P[i][0]; p[1]=b1.P[i][1]; p[2]=b1.P[i][2]; });
   }
   let best=run(P);
@@ -45689,6 +45884,26 @@ function bGenericFromFormula(pf){
 // and / \ cis-trans), and write a structure back out as SMILES.
 // ══════════════════════════════════════════════════════════════════════
 const B_ORGANIC={B:[3],C:[4],N:[3,5],O:[2],P:[3,5],S:[2,4,6],F:[1],Cl:[1],Br:[1],I:[1]};
+// Perfect matching in ANY graph (Edmonds' blossom algorithm). Five- and seven-membered rings make a ring system
+// non-bipartite (azulene, corannulene, C60), where simple alternating paths can give a carbon five bonds.
+function bPerfectMatching(nbs, need){
+  const n=nbs.length, mate=new Array(n).fill(-1);
+  for(let u=0;u<n;u++) if(need[u]&&mate[u]<0){ const v=nbs[u].find(v=>need[v]&&mate[v]<0); if(v!==undefined){ mate[u]=v; mate[v]=u; } }
+  for(let root=0;root<n;root++){
+    if(!need[root]||mate[root]>=0) continue;
+    const used=new Array(n).fill(false), p=new Array(n).fill(-1), base=nbs.map((_,i)=>i), q=[root]; used[root]=true; let end=-1;
+    const lca=(a,b)=>{ const s=new Set(); for(;;){ a=base[a]; s.add(a); if(mate[a]<0) break; a=p[mate[a]]; } for(;;){ b=base[b]; if(s.has(b)) return b; b=p[mate[b]]; } };
+    for(let h=0;h<q.length&&end<0;h++){ const v=q[h];
+      for(const to of nbs[v]){ if(!need[to]||base[v]===base[to]||mate[v]===to) continue;
+        if(to===root||(mate[to]>=0&&p[mate[to]]>=0)){
+          const cb=lca(v,to), bl=new Set(), mark=(x,c)=>{ while(base[x]!==cb){ bl.add(base[x]); bl.add(base[mate[x]]); p[x]=c; c=mate[x]; x=p[mate[x]]; } };
+          mark(v,to); mark(to,v);
+          for(let i=0;i<n;i++) if(bl.has(base[i])){ base[i]=cb; if(!used[i]){ used[i]=true; q.push(i); } }
+        } else if(p[to]<0){ p[to]=v; if(mate[to]<0){ end=to; break; } used[mate[to]]=true; q.push(mate[to]); } } }
+    while(end>=0){ const pv=p[end], nx=mate[pv]; mate[end]=pv; mate[pv]=end; end=nx; }
+  }
+  return mate;
+}
 function bParseSmiles(src){
   const s=String(src||'').trim();
   if(!s || /\s/.test(s)) return null;
@@ -45717,7 +45932,7 @@ function bParseSmiles(src){
     let atom=null;
     if(c==='['){
       const j=s.indexOf(']',i); if(j<0) return null;
-      const m=s.slice(i+1,j).match(/^(\d*)([A-Z][a-z]?|[cnospb]|se|as|te)(@{1,2})?(H(\d?))?([+\-]+|[+\-]\d+)?(?::\d+)?$/);
+      const m=s.slice(i+1,j).match(/^(\d*)([A-Z][a-z]?|se|as|te|si|ge|[cnospb])(@{1,2})?(H(\d?))?([+\-]+|[+\-]\d+)?(?::\d+)?$/);
       if(!m) return null;
       const arom=/^[a-z]/.test(m[2]), sym=arom?m[2][0].toUpperCase()+m[2].slice(1):m[2], Z=bSymZ(sym); if(!Z) return null;
       let q=0; if(m[6]){ q=/\d/.test(m[6]) ? +m[6].slice(1)*(m[6][0]==='+'?1:-1) : m[6].length*(m[6][0]==='+'?1:-1); }
@@ -45738,20 +45953,36 @@ function bParseSmiles(src){
   }
   if(Object.keys(ringOpen).length || stack.length) return null;
   // aromatic rings -> alternating single/double bonds (a perfect matching over the atoms that still need a double bond)
+  // A bond between two aromatic atoms is aromatic only inside a ring: the link of a biaryl is an ordinary single bond.
+  { const ids=B.map((b,k)=>k).filter(k=>B[k].arom), on=new Array(A.length), low=new Array(A.length).fill(0), adj=A.map(()=>[]); let t=0;
+    B.forEach((b,k)=>{ adj[b.a].push([b.b,k]); adj[b.b].push([b.a,k]); });
+    const bridge=new Set();
+    for(let r=0;r<A.length;r++){ if(on[r]!==undefined) continue; const st=[[r,-1,0]]; on[r]=low[r]=t++;
+      while(st.length){ const f=st[st.length-1], [x,pe]=f; if(f[2]<adj[x].length){ const [y,k]=adj[x][f[2]++]; if(k===pe) continue; if(on[y]===undefined){ on[y]=low[y]=t++; st.push([y,k,0]); } else low[x]=Math.min(low[x],on[y]); }
+        else { st.pop(); if(st.length){ const p=st[st.length-1][0]; low[p]=Math.min(low[p],low[x]); if(low[x]>on[p]) bridge.add(pe); } } } }
+    ids.forEach(k=>{ if(bridge.has(k)){ B[k].arom=false; B[k].o=1; } }); }
   const ab=B.filter(b=>b.arom);
-  if(ab.length){
+  // pyridine N-oxide and friends written with N=O: the same molecule as N⁺–O⁻
+  B.forEach(b=>{ if(b.arom||b.o!==2) return; const x=A[b.a], y=A[b.b], N=x.arom&&x.Z===7?x:y.arom&&y.Z===7?y:null, O=N===x?y:x; if(N&&O.Z===8&&O.nb.length===1&&!N.q&&!O.q&&N.nb.length===3){ b.o=1; N.q=1; O.q=-1; O.bracket=N.bracket=true; } });
+  if(A.some(a=>a.arom)){
     const need=A.map((a,idx)=>{ if(!a.arom) return false;
       const sym=bZSym(a.Z), hasDouble=B.some(b=>!b.arom && (b.a===idx||b.b===idx) && b.o>=2);   // c(=O): already has its double bond
       if(hasDouble) return false;
-      if(sym==='C'||sym==='Si') return a.q===0;
-      if(sym==='N'||sym==='P'||sym==='As') return a.q===0 ? (a.nb.length===2 && !a.hExplicit) : a.q===1 ? (a.nb.length+(a.hExplicit||0))===3 : false;
-      if(sym==='B') return a.q===-1;
+      const deg=a.nb.length+(a.hExplicit||0);
+      if(sym==='C'||sym==='Si'||sym==='Ge') return a.q===0 || deg===2;                          // [cH-] and [cH+] keep their charge in the ring; [c-] and [c+] (aryl ions) keep the π bond
+      if(sym==='N'||sym==='P'||sym==='As') return a.q===0 ? (a.nb.length===2 && !a.hExplicit) : a.q===1 ? deg===3 : false;
+      if(sym==='O'||sym==='S'||sym==='Se'||sym==='Te') return a.q===1 && deg===2;                // pyrylium, thiopyrylium
+      if(sym==='B') return a.q===-1 || (a.q===0 && a.bracket && deg===2);
       return false; });
-    const mate=new Array(A.length).fill(-1);
     const nbAr=A.map((_,x)=>ab.filter(b=>b.a===x||b.b===x).map(b=>b.a===x?b.b:b.a));
-    const augment=(u,seen)=>{ for(const v of nbAr[u]){ if(!need[v]||seen[v]) continue; seen[v]=true; if(mate[v]<0 || augment(mate[v],seen)){ mate[u]=v; mate[v]=u; return true; } } return false; };
-    for(let x=0;x<A.length;x++) if(need[x] && mate[x]<0) augment(x,{});
-    if(A.some((a,x)=>need[x] && mate[x]<0)) return null;           // not a valid aromatic system
+    let mate=bPerfectMatching(nbAr,need);
+    // a missing [nH] ("c1ccnc1" for pyrrole) is the usual slip: put one hydrogen on the nitrogen that makes the ring work
+    if(A.some((a,x)=>need[x] && mate[x]<0)){
+      const cand=A.map((a,x)=>x).filter(x=>need[x] && !A[x].bracket && A[x].q===0 && A[x].nb.length===2 && (A[x].Z===7||A[x].Z===15));
+      const fix=cand.find(x=>{ need[x]=false; const m=bPerfectMatching(nbAr,need); if(!A.some((a,y)=>need[y]&&m[y]<0)){ mate=m; return true; } need[x]=true; return false; });
+      if(fix===undefined) return null;                             // not a valid aromatic system
+      A[fix].bracket=true; A[fix].hExplicit=1;
+    }
     ab.forEach(b=>{ b.o = (mate[b.a]===b.b) ? 2 : 1; });
   }
   // implicit hydrogens on organic-subset atoms; explicit ones from brackets
@@ -46147,7 +46378,7 @@ function bIsomerChoices(pf, max){
 // atom on a phone are shown as a backbone trace (one bead per amino acid /
 // nucleotide, linked along each chain) plus every bound ligand atom.
 // ══════════════════════════════════════════════════════════════════════
-const B_PDB_FULL_LIMIT=6000;        // above this many atoms: backbone trace (the app's own 100-base-pair DNA helix has 6,348 atoms)
+let B_PDB_FULL_LIMIT=6000;        // above this many atoms: backbone trace (the app's own 100-base-pair DNA helix has 6,348 atoms)
 function bParsePdb(text){
   const A=[]; let models=0, title='';
   for(const line of String(text).split(/\r?\n/)){
@@ -46252,8 +46483,26 @@ function bPrettyFormulaText(t){
   if(m && !/^(cis|trans|fac|mer)-$/i.test(m[1])){ t=m[1]; charge=bSupCharge((m[2]?+m[2]:1)*(m[3]==='+'?1:-1)); }
   return t.replace(/([A-Za-z\)\]])(\d+)/g,(_,a,d)=>a+bSubDigits(+d))+charge;
 }
+// Metal salts drawn as separate ions, the way databases write haem, chlorophyll and ferrocene: the metal goes where it really
+// sits. Into the four nitrogens of a porphyrin-type ring (with real M–N bonds), or between its cyclopentadienide rings.
+function bSeatMetals(Z,bonds,q){
+  try{
+    const n=Z.length, deg=new Array(n).fill(0); bonds.forEach(b=>{ if(b[2]!==0){ deg[b[0]]++; deg[b[1]]++; } });
+    const M=Z.map((_,i)=>i).filter(i=>!deg[i]&&B3_METAL(Z[i])&&(q[i]||0)>=1); if(!M.length||n>900) return null;
+    const near=Z.map(()=>[]); bonds.forEach(b=>{ near[b[0]].push(b[1]); near[b[1]].push(b[0]); });
+    const ar=EngineBridge.deriveAromaticRings({atoms:Z.map((z,i)=>({Z:z,formalCharge:q[i]||0})),bonds}).map(r=>r.atoms), five=ar.filter(r=>r.length===5), any5=RingCore.findRings({atoms:Z.map(z=>({Z:z})),bonds:bonds.filter(b=>b[2]!==0)}).filter(r=>r.length===5);
+    const pockets=ar.filter(r=>r.length>7).map(r=>r.filter(x=>Z[x]===7&&!near[x].some(y=>Z[y]===1)&&any5.some(f=>f.includes(x)))).filter(r=>r.length===4&&r.some(x=>(q[x]||0)<0));
+    const cps=five.filter(r=>r.every(x=>Z[x]===6)&&r.reduce((t,x)=>t+(q[x]||0),0)===-1);
+    const B=bonds.slice(), Q=q.slice(), extra=[], seat={}; let done=false;
+    M.forEach(m=>{
+      const p=pockets.shift(); if(p){ let t=Q[m]||0; p.forEach(x=>{ t+=Q[x]||0; Q[x]=0; B.push([m,x,1]); }); Q[m]=t; seat[m]=p; done=true; return; }
+      if(Z[m]>=21&&Z[m]<=78&&cps.length>=2){ const d=b3Radius(Z[m])+.89, a=cps.shift(), b=cps.shift(); [a,b].forEach(r=>r.forEach(x=>extra.push([m,x,d,10])));
+        a.forEach(x=>b.forEach(y=>extra.push([x,y,Math.hypot(d,d)*1.25,.25]))); seat[m]=a.concat(b); done=true; } });
+    return done?{Z,bonds:B,q:Q,extra,seat}:null;
+  }catch(e){ return null; }
+}
 function bRegisterGraph(r, name, slug, extra){
-  const P=r.P || bEmbed3D(r.Z, r.bonds, null, {seed:5, cage:!(r.chiral&&r.chiral.length), chiral:r.chiral, ez:r.ez, q:r.q});
+  const P=r.P || bEmbed3D(r.Z, r.bonds, null, {seed:5, cage:!(r.chiral&&r.chiral.length), chiral:r.chiral, ez:r.ez, q:r.q, extra:r.extra});
   if(!P || P.some(p=>!p || p.some(v=>!isFinite(v)))) return null;
   const built=bConvertPubChemRecord(bRecordFromGraph(r.Z, r.bonds, P, r.q), {keep3D:true});
   if(!built) return null;
@@ -46287,8 +46536,10 @@ function bResolveSmilesOffline(raw){
   let g=null; try{ g=bParseSmiles(raw); }catch(e){ g=null; }
   if(!g || g.Z.length<1 || g.Z.length>2500) return null;
   const pfName=bFormulaString(bCountFormula(g.Z.map(z=>({Z:z,sym:bZSym(z)}))));
-  { const parts=bSplitParts(g); if(parts.length>1 && parts.length<=24 && g.Z.length<=160) return bRegisterParts(parts, raw.length<=40?raw:pfName, 'smi-p-'+Math.abs([...raw].reduce((h,c)=>(h*31+c.charCodeAt(0))|0,7)), {offline:'smiles'}); }
-  return bRegisterGraph({Z:g.Z, bonds:g.bonds, q:g.q, P:null, chiral:g.chiral, ez:g.ez, label:'smiles'}, raw.length<=40?raw:pfName, 'smi-'+bGraphKey(g.Z,g.bonds,g.q).length+'-'+Math.abs([...raw].reduce((h,c)=>(h*31+c.charCodeAt(0))|0,7)), {offline:'smiles'});
+  { const s=bSeatMetals(g.Z,g.bonds,g.q); if(s) Object.assign(g,{bonds:s.bonds,q:s.q,extra:s.extra}); }
+  const linked=g.extra&&g.extra.length&&bSplitParts({Z:g.Z,q:g.q,chiral:[],ez:[],bonds:g.bonds.concat(g.extra.map(e=>[e[0],e[1],1]))}).length===1;
+  { const parts=linked?[]:bSplitParts(g); if(parts.length>1 && parts.length<=24 && g.Z.length<=160) return bRegisterParts(parts, raw.length<=40?raw:pfName, 'smi-p-'+Math.abs([...raw].reduce((h,c)=>(h*31+c.charCodeAt(0))|0,7)), {offline:'smiles'}); }
+  return bRegisterGraph({Z:g.Z, bonds:g.bonds, q:g.q, P:null, chiral:g.chiral, ez:g.ez, extra:linked?g.extra:null, label:'smiles'}, raw.length<=40?raw:pfName, 'smi-'+bGraphKey(g.Z,g.bonds,g.q).length+'-'+Math.abs([...raw].reduce((h,c)=>(h*31+c.charCodeAt(0))|0,7)), {offline:'smiles'});
 }
 // formula with several possible molecules, offline: tappable choices (each carries its SMILES or library name)
 function bIsomerChooserOffline(pf){
@@ -46298,6 +46549,7 @@ function bIsomerChooserOffline(pf){
   return null;
 }
 function bBuildNote(m){
+  if(m.giant) return m.giant.auto ? ' '+bT('sim.runbuild.giant_auto','{atoms} atoms ({size}).').replace('{atoms}',m.giant.atoms).replace('{size}',m.giant.size) : ' '+m.giant.size;
   if(m.offline==='pdb'){ let t=' '+bT("sim.runbuild.pdb_note","Experimental structure from the Protein Data Bank (PDB {id}).").replace('{id}',m.pdb);
     if(m.trace) t+=' '+bT("sim.runbuild.trace_note","It has {n} atoms, too many to draw one by one on a phone, so it is shown as a backbone trace.").replace('{n}',String(m.pdbAtoms));
     return t; }
@@ -46412,7 +46664,8 @@ cholesterol=C[C@H](CCCC(C)C)[C@H]1CC[C@@H]2[C@@]1(CC[C@H]3[C@H]2CC=C4[C@@]3(CC[C
 retinol|vitamin a=CC1=C(C(C)(C)CCC1)/C=C/C(C)=C/C=C/C(C)=C/CO;retinal=CC1=C(C(C)(C)CCC1)/C=C/C(C)=C/C=C/C(C)=C/C=O;beta-carotene|carotene=CC1=C(C(C)(C)CCC1)/C=C/C(C)=C/C=C/C(C)=C/C=C/C=C(C)/C=C/C=C(C)/C=C/C1=C(C)CCCC1(C)C;niacin|nicotinic acid=OC(=O)c1cccnc1;pyridoxine|vitamin b6=Cc1ncc(CO)c(CO)c1O;biotin=OC(=O)CCCC[C@@H]1SC[C@@H]2NC(=O)N[C@H]12;tocopherol|vitamin e=Cc1c(C)c2OC(C)(CCCC(C)CCCC(C)CCCC(C)C)CCc2c(C)c1O;
 menthol=C[C@@H]1CC[C@H]([C@@H](C1)O)C(C)C;camphor=CC1(C)C2CCC1(C)C(=O)C2;limonene=CC1=CCC(CC1)C(C)=C;pinene|alpha-pinene=CC1=CCC2CC1C2(C)C;geraniol=CC(C)=CCC/C(C)=C/CO;vanillin=COc1cc(C=O)ccc1O;eugenol=COc1cc(CC=C)ccc1O;cinnamaldehyde=O=C/C=C/c1ccccc1;capsaicin=COc1cc(CNC(=O)CCCC/C=C/C(C)C)ccc1O;thymol=Cc1ccc(C(C)C)c(O)c1;curcumin=COc1cc(/C=C/C(=O)CC(=O)/C=C/c2ccc(O)c(OC)c2)ccc1O;resveratrol=Oc1ccc(cc1)/C=C/c1cc(O)cc(O)c1;quercetin=O=c1c(O)c(oc2cc(O)cc(O)c12)-c1ccc(O)c(O)c1;saccharin=O=C1NS(=O)(=O)c2ccccc12;aspartame=COC(=O)[C@H](Cc1ccccc1)NC(=O)[C@@H](N)CC(=O)O;indigo=O=C1Nc2ccccc2/C1=C1\\Nc2ccccc2C1=O;phenolphthalein=O=C1OC(c2ccc(O)cc2)(c2ccc(O)cc2)c2ccccc12;methyl orange=CN(C)c1ccc(cc1)/N=N/c1ccc(cc1)S(=O)(=O)[O-].[Na+];
 adamantane=C1C2CC3CC1CC(C2)C3;cubane=C12C3C4C1C5C2C3C45;norbornane=C1CC2CCC1C2;decalin=C1CCC2CCCCC2C1;prismane=C12C3C1C1C2C31;tetrahedrane=C12C3C1C23;bisphenol a=CC(C)(c1ccc(O)cc1)c1ccc(O)cc1;porphin|porphine=C1=CC2=CC3=CC=C(N3)C=C4C=CC(=N4)C=C5C=CC(=CC1=N2)N5;
-hydrogen peroxide=OO;sulfuric acid=OS(O)(=O)=O;sulfurous acid=OS(O)=O;nitric acid=O[N+](=O)[O-];nitrous acid=ON=O;phosphoric acid|orthophosphoric acid=OP(O)(O)=O;phosphorous acid=OP(O)=O;hypophosphorous acid=OP=O;pyrophosphoric acid|diphosphoric acid=OP(O)(=O)OP(O)(O)=O;carbonic acid=OC(O)=O;boric acid=OB(O)O;silicic acid|orthosilicic acid=O[Si](O)(O)O;perchloric acid=OCl(=O)(=O)=O;chloric acid=OCl(=O)=O;chlorous acid=OCl=O;hypochlorous acid=OCl;hydrobromic acid=Br;hydroiodic acid=I;hydrofluoric acid=F;hydrochloric acid|hydrogen chloride=Cl;hydrogen cyanide|prussic acid|hydrocyanic acid=C#N;chromic acid=O[Cr](O)(=O)=O;permanganic acid=O[Mn](=O)(=O)=O;thiosulfuric acid=OS(O)(=O)=S;peroxydisulfuric acid=OS(=O)(=O)OOS(O)(=O)=O;selenic acid=O[Se](O)(=O)=O;arsenic acid=O[As](O)(O)=O;sulfuryl chloride=ClS(Cl)(=O)=O;thionyl chloride=ClS(Cl)=O;phosphoryl chloride|phosphorus oxychloride=ClP(Cl)(Cl)=O;dinitrogen pentoxide=O=[N+]([O-])O[N+](=O)[O-];dinitrogen trioxide=O=N[N+](=O)[O-];dinitrogen tetroxide=O=[N+]([O-])[N+](=O)[O-];borazine=B1NBNBN1;silane=[SiH4];phosphine=P;ammonia=N`
+hydrogen peroxide=OO;sulfuric acid=OS(O)(=O)=O;sulfurous acid=OS(O)=O;nitric acid=O[N+](=O)[O-];nitrous acid=ON=O;phosphoric acid|orthophosphoric acid=OP(O)(O)=O;phosphorous acid=OP(O)=O;hypophosphorous acid=OP=O;pyrophosphoric acid|diphosphoric acid=OP(O)(=O)OP(O)(O)=O;carbonic acid=OC(O)=O;boric acid=OB(O)O;silicic acid|orthosilicic acid=O[Si](O)(O)O;perchloric acid=OCl(=O)(=O)=O;chloric acid=OCl(=O)=O;chlorous acid=OCl=O;hypochlorous acid=OCl;hydrobromic acid=Br;hydroiodic acid=I;hydrofluoric acid=F;hydrochloric acid|hydrogen chloride=Cl;hydrogen cyanide|prussic acid|hydrocyanic acid=C#N;chromic acid=O[Cr](O)(=O)=O;permanganic acid=O[Mn](=O)(=O)=O;thiosulfuric acid=OS(O)(=O)=S;peroxydisulfuric acid=OS(=O)(=O)OOS(O)(=O)=O;selenic acid=O[Se](O)(=O)=O;arsenic acid=O[As](O)(O)=O;sulfuryl chloride=ClS(Cl)(=O)=O;thionyl chloride=ClS(Cl)=O;phosphoryl chloride|phosphorus oxychloride=ClP(Cl)(Cl)=O;dinitrogen pentoxide=O=[N+]([O-])O[N+](=O)[O-];dinitrogen trioxide=O=N[N+](=O)[O-];dinitrogen tetroxide=O=[N+]([O-])[N+](=O)[O-];borazine=B1NBNBN1;silane=[SiH4];phosphine=P;ammonia=N;
+porphyrin=C1=CC2=CC3=CC=C(N3)C=C4C=CC(=N4)C=C5C=CC(=CC1=N2)N5;heme|haem|heme b|protoheme=CC1=C(C2=CC3=NC(=CC4=C(C(=C([N-]4)C=C5C(=C(C(=N5)C=C1[N-]2)C=C)C)C=C)C)C(=C3CCC(=O)O)C)CCC(=O)O.[Fe+2];phthalocyanine=C1=CC=C2C(=C1)C3=NC4=NC(=NC5=C6C=CC=CC6=C(N5)N=C7C8=CC=CC=C8C(=N7)N=C2N3)C9=CC=CC=C94;copper phthalocyanine|phthalocyanine blue=C1=CC=C2C(=C1)C3=NC4=NC(=NC5=C6C=CC=CC6=C([N-]5)N=C7C8=CC=CC=C8C(=N7)N=C2[N-]3)C9=CC=CC=C94.[Cu+2];tetraphenylporphyrin=c1ccc(cc1)-c1c2ccc(n2)c(-c2ccccc2)c2ccc([nH]2)c(-c2ccccc2)c2ccc(n2)c(-c2ccccc2)c2ccc1[nH]2;[18]annulene|18-annulene|cyclooctadecanonaene=C1=CC=CC=CC=CC=CC=CC=CC=CC=C1;[14]annulene|14-annulene=C1=CC=CC=CC=CC=CC=CC=C1;cyclooctatetraene=C1=CC=CC=CC=C1;cyclooctatetraenide=[CH-]1C=C[CH-]C=CC=C1;tropylium|tropylium cation|cycloheptatrienyl cation=c1ccc[cH+]cc1;tropone=O=c1cccccc1;cyclopentadiene=C1=CCC=C1;cyclopentadienide|cyclopentadienyl anion=[cH-]1cccc1;cyclopropenylium|cyclopropenyl cation=C1=C[CH+]1;cyclobutadiene=C1=CC=C1;fulvene=C=C1C=CC=C1;pyrylium=c1cc[o+]cc1;thiopyrylium=c1cc[s+]cc1;pyridinium=c1cc[nH+]cc1;pyridine n-oxide=[O-][n+]1ccccc1;imidazolium=c1c[nH]c[nH+]1;pyridazine=c1ccnnc1;tetrazine|1,2,4,5-tetrazine=c1nncnn1;isoxazole=c1cnoc1;isothiazole=c1cnsc1;1,2,3-triazole=c1c[nH]nn1;1,2,4-triazole=c1nc[nH]n1;selenophene=c1cc[se]c1;tellurophene=c1cc[te]c1;phosphorine|phosphinine|phosphabenzene=c1ccpcc1;silabenzene=c1cc[siH]cc1;isoindole=c1ccc2c[nH]cc2c1;indolizine=c1ccn2cccc2c1;benzofuran=c1ccc2occc2c1;benzothiophene=c1ccc2sccc2c1;benzimidazole=c1ccc2[nH]cnc2c1;benzoxazole=c1ccc2ocnc2c1;benzothiazole=c1ccc2scnc2c1;benzotriazole=c1ccc2[nH]nnc2c1;dibenzofuran=c1ccc2c(c1)oc1ccccc12;dibenzothiophene=c1ccc2c(c1)sc1ccccc12;quinoxaline=c1ccc2nccnc2c1;quinazoline=c1ccc2ncncc2c1;phthalazine=c1ccc2cnncc2c1;cinnoline=c1ccc2nnccc2c1;pteridine=c1cnc2ncncc2n1;phenazine=c1ccc2nc3ccccc3nc2c1;phenanthroline|1,10-phenanthroline=c1cnc2c(c1)ccc1cccnc12;2,2'-bipyridine|bipyridine=c1ccnc(c1)-c1ccccn1;phenothiazine=c1ccc2c(c1)Nc1ccccc1S2;xanthone=O=c1c2ccccc2oc2ccccc12;coumarin=O=c1ccc2ccccc2o1;flavone=O=c1cc(-c2ccccc2)oc2ccccc12;chromone=O=c1ccoc2ccccc12;acenaphthylene=C1=Cc2cccc3cccc1c23;fluoranthene=c1ccc2c(c1)-c1cccc3cccc-2c13;triphenylene=c1ccc2c(c1)c1ccccc1c1ccccc21;chrysene=c1ccc2c(c1)ccc1c2ccc2ccccc21;tetracene|naphthacene=c1ccc2cc3cc4ccccc4cc3cc2c1;pentacene=c1ccc2cc3cc4cc5ccccc5cc4cc3cc2c1;perylene=c1cc2cccc3c4cccc5cccc(c(c1)c23)c45;corannulene=c1cc2ccc3ccc4ccc5ccc1c1c2c3c4c51;biphenylene=c1ccc2c(c1)-c1ccccc1-2;hexabenzocoronene=c1cc2c3cccc4c5cccc6c7cccc8c9cccc%10c%11cccc%12c(c1)c2c1c(c34)c(c56)c(c78)c(c9%10)c1c%11%12;[6]helicene|hexahelicene=c1ccc2c(c1)ccc1ccc3ccc4ccc5ccccc5c4c3c12;stilbene|trans-stilbene=C(=C/c1ccccc1)\\c1ccccc1;terphenyl|p-terphenyl=c1ccc(cc1)-c1ccc(cc1)-c1ccccc1;hexaphenylbenzene=c1ccc(cc1)-c1c(-c2ccccc2)c(-c2ccccc2)c(-c2ccccc2)c(-c2ccccc2)c1-c1ccccc1;tetrathiafulvalene|ttf=C1=CSC(=C2SC=CS2)S1;methylene blue=CN(C)C1=CC2=C(C=C1)N=C3C=CC(=[N+](C)C)C=C3S2.[Cl-];riboflavin|vitamin b2=Cc1cc2nc3c(=O)[nH]c(=O)nc-3n(C[C@H](O)[C@H](O)[C@H](O)CO)c2cc1C`
   .split(/[;\n]+/).forEach(x=>{ x=x.trim(); const i=x.indexOf('='); if(i<1) return; let names=x.slice(0,i), smi=x.slice(i+1); names.split('|').forEach(n=>{ t[n]=smi; }); });
   return t; })();
 
@@ -46801,12 +47054,240 @@ function bResolveLocalName(norm, raw){
   if(!smi&&/^d-(glucose|fructose|galactose|ribose|mannitol)$/.test(s)) smi=B_NAMES[s.slice(2)];
   const g=smi?bGraphOf(smi):bIupacGraph(s); if(!g) return null;
   const nm=/^[\x00-\x7F]+$/.test(String(raw||''))?bDisplayName(raw):(raw||norm), slug='n-'+s.replace(/[^a-z0-9]+/g,'-');
+  { const s=bSeatMetals(g.Z,g.bonds,g.q); if(s){ const w={...g,bonds:s.bonds,q:s.q,extra:s.extra}; if(bSplitParts({...w,chiral:[],ez:[],bonds:w.bonds.concat(s.extra.map(e=>[e[0],e[1],1]))}).length===1) return bRegisterGraph({...w,label:'named'}, nm, slug, {}); } }
   const parts=bSplitParts(g); if(parts.length>1) return bRegisterParts(parts,nm,slug,{offline:'salt'});
   return bRegisterGraph({...g,label:'named'}, nm, slug, {});
 }
 window.QA_I18N&&(function(d){for(var k in d)QA_I18N.add(k,{"sim.runbuild.salt_note":d[k]});})({"en":"One formula unit. In the solid these ions repeat in a crystal.","de":"Eine Formeleinheit. Im Feststoff wiederholen sich diese Ionen im Kristall.","fr":"Une unité de formule. Dans le solide, ces ions se répètent dans un cristal.","es":"Una unidad de fórmula. En el sólido, estos iones se repiten en un cristal.","it":"Un’unità formula. Nel solido questi ioni si ripetono in un cristallo.","el":"Μία τυπική μονάδα. Στο στερεό τα ιόντα αυτά επαναλαμβάνονται σε κρύσταλλο.","ru":"Одна формульная единица. В твёрдом веществе эти ионы повторяются в кристалле.","ar":"وحدة صيغة واحدة. في الحالة الصلبة تتكرر هذه الأيونات في بلورة.","bn":"একটি সংকেত একক। কঠিন অবস্থায় এই আয়নগুলো স্ফটিকে বারবার সাজানো থাকে।","hi":"एक सूत्र इकाई। ठोस में ये आयन क्रिस्टल में दोहराए जाते हैं।","ja":"1つの化学式単位です。固体ではこれらのイオンが結晶中で繰り返し並びます。","ko":"화학식 단위 하나입니다. 고체에서는 이 이온들이 결정 속에 반복됩니다.","zh":"一个化学式单元。在固体中，这些离子在晶体里重复排列。"});
 
+// ══════════════════════════════════════════════════════════════════════
+// DEVICE MANAGER — one place that knows what this device can carry.
+// Defaults come from the kind of device (phone / tablet / computer, memory, cores, graphics chip); the sliders of the
+// tuning panel still go above them: twice the Point count means twice the budget. While a big molecule is on screen the
+// frame rate is watched, and the cloud is thinned (or filled up again) without rebuilding anything.
+//   points  most cloud points in one scene    exact  the same for 99 % Accurate
+//   atoms   largest structure built atom by atom    want  default size of polymers, nanotubes ...    eig  largest π system solved exactly
+// ══════════════════════════════════════════════════════════════════════
+const QA_DEV=(()=>{
+  const T={low:{points:9e5,exact:4e5,atoms:1500,want:150,eig:150}, phone:{points:1.8e6,exact:7e5,atoms:3000,want:260,eig:220}, phoneplus:{points:3e6,exact:1.1e6,atoms:4500,want:400,eig:300},
+    desk:{points:6e6,exact:1.6e6,atoms:8000,want:640,eig:420}, deskplus:{points:1e7,exact:2.4e6,atoms:12000,want:900,eig:560}};
+  let tier='desk';
+  try{
+    const ua=navigator.userAgent||'', mem=navigator.deviceMemory||0, cores=navigator.hardwareConcurrency||4, touchMac=/Macintosh/.test(ua)&&(navigator.maxTouchPoints||0)>1;
+    const mobile=/Android|iPhone|iPad|iPod|Mobile/i.test(ua)||touchMac;
+    let gpu=''; try{ const g=renderer.getContext(), x=g.getExtension('WEBGL_debug_renderer_info'); gpu=String((x&&g.getParameter(x.UNMASKED_RENDERER_WEBGL))||g.getParameter(g.RENDERER)||''); }catch(e){}
+    const soft=/swiftshader|llvmpipe|software|basic render/i.test(gpu);
+    if(mobile) tier=(mem&&mem<=3)||cores<=4&&!/iPhone|iPad|Macintosh/.test(ua)?'low':(mem>=8||/iPad/.test(ua)||touchMac)?'phoneplus':'phone';
+    else tier=soft||(mem&&mem<=2)||cores<=2?'phone':(mem&&mem<=4)||cores<=4||/Intel.*(HD|UHD)|Mali|Adreno|PowerVR/i.test(gpu)?'desk':'deskplus';
+    const f=/[?&]device=(low|phone|phoneplus|desk|deskplus)\b/.exec(location.search); if(f) tier=f[1];      // ?device=low shows what a weak phone gets
+  }catch(e){}
+  return Object.assign({tier, q:1, ratio:1, top:1, ok:0, last:''},T[tier]);
+})();
+window.QA_DEV=QA_DEV; B_PDB_FULL_LIMIT=Math.min(6000,QA_DEV.atoms);
+const qaUserBoost=()=>Math.max(1,diffuseMode?DIFF_TUNE.density:ktCur().count);
+
+// All the clouds of a big molecule in ONE draw call (it used to be one per atom, π ring and label target). The points are stored
+// in shuffled order, so drawing only the first 60 % is the same cloud, only thinner: that is how the frame-rate watcher works.
+function qaBatchMolecule(){
+  const n=curMoleculeAtoms?curMoleculeAtoms.length:0; if(!atomGrp||n<=MOLECULE_DENSITY_BASELINE) return;
+  if(typeof meshMode!=='undefined'&&meshMode) return;
+  atomGrp.updateMatrixWorld(true);
+  const inv=new THREE.Matrix4().copy(atomGrp.matrixWorld).invert(), M=new THREE.Matrix4(), byMat=new Map(), solid=new Map(), dead=[];
+  atomGrp.traverse(o=>{
+    if(o.userData.isAtomPickProxy){ o.visible=false; return; }                 // the click test ignores visibility; the renderer does not
+    if(o.isPoints&&grainyMaterials.includes(o.material)&&o.geometry.attributes.aJDir){ if(!byMat.has(o.material)) byMat.set(o.material,[]); byMat.get(o.material).push(o); }
+    else if(o.isMesh&&!o.isInstancedMesh&&o.material.vertexShader===BUBBLE_VERT){ const u=o.material.uniforms, c=u.uColor.value, k=[c.r,c.g,c.b,u.uAlpha.value,u.uRimPow.value].map(v=>v.toFixed(2)).join(); if(!solid.has(k)) solid.set(k,[]); solid.get(k).push(o); } });
+  const v=new THREE.Vector3();
+  byMat.forEach((L,mat)=>{ if(L.length<2) return;
+    let N=0; L.forEach(o=>{ N+=o.geometry.attributes.position.count; });
+    const cap=Math.round((exactMode?QA_DEV.exact:QA_DEV.points)*qaUserBoost()*1.15), keep=Math.min(1,cap/N), T=Math.floor(N*keep); if(T<1) return;
+    let step=Math.floor(T*0.6180339)|1; const gcd=(a,b)=>b?gcd(b,a%b):a; while(gcd(step,T)!==1) step+=2;
+    const P=new Float32Array(T*3), C=new Uint8Array(T*4), A=new Uint8Array(T), S=new Uint8Array(T), J=new Int16Array(T*4), F=new Float32Array(T); let k=0, at=0, acc=0;
+    L.forEach(o=>{ const g=o.geometry.attributes, p=g.position.array, c=g.aC.array, a=g.aA.array, s=g.aSeed.array, j=g.aJDir.array, f=g.aJFreq.array, m=M.multiplyMatrices(inv,o.matrixWorld).elements, cnt=g.position.count;
+      const sc=Math.hypot(m[0],m[1],m[2]);
+      for(let i=0;i<cnt;i++){ acc+=keep; if(acc<1&&keep<1) continue; acc-=1; if(k>=T) break; k++;
+        const x=p[i*3],y=p[i*3+1],z=p[i*3+2], X=m[0]*x+m[4]*y+m[8]*z+m[12], Y=m[1]*x+m[5]*y+m[9]*z+m[13], Z=m[2]*x+m[6]*y+m[10]*z+m[14];
+        P[at*3]=X;P[at*3+1]=Y;P[at*3+2]=Z;
+        for(let q=0;q<3;q++) C[at*4+q]=Math.max(0,Math.min(255,c[i*3+q]*255));
+        A[at]=Math.max(0,Math.min(255,a[i]*255)); S[at]=s[i]*255; F[at]=f[i];
+        const w=32767*Math.min(1,sc*Math.sqrt(x*x+y*y+z*z)/Math.max(1e-6,Math.sqrt(X*X+Y*Y+Z*Z)));     // the shimmer keeps the size it had around its own atom
+        J[at*4]=j[i*3]*w; J[at*4+1]=j[i*3+1]*w; J[at*4+2]=j[i*3+2]*w;
+        at=(at+step)%T; }
+      dead.push(o); });
+    const g=new THREE.BufferGeometry(), B=(a,s,nrm)=>new THREE.BufferAttribute(a,s,nrm);
+    g.setAttribute('position',B(P,3)); g.setAttribute('aC',B(C,4,true)); g.setAttribute('aA',B(A,1,true)); g.setAttribute('aSeed',B(S,1,true)); g.setAttribute('aJDir',B(J,4,true)); g.setAttribute('aJFreq',B(F,1));
+    const o=new THREE.Points(g,mat); o.frustumCulled=false; o.userData.qaBatch=k; atomGrp.add(o); });
+  solid.forEach(L=>{ if(L.length<2) return;
+    for(let s=0;s<L.length;){ let V=0,I=0,e=s; while(e<L.length&&V<4e5){ const g=L[e].geometry; V+=g.attributes.position.count; I+=g.index?g.index.count:g.attributes.position.count; e++; }
+      const P=new Float32Array(V*3), N=new Float32Array(V*3), X=new Uint32Array(I), nm=new THREE.Matrix3(); let a=0,b=0;
+      for(let q=s;q<e;q++){ const o=L[q], g=o.geometry, p=g.attributes.position, r=g.attributes.normal, m=M.multiplyMatrices(inv,o.matrixWorld); nm.getNormalMatrix(m);
+        for(let i=0;i<p.count;i++){ v.fromBufferAttribute(p,i).applyMatrix4(m); P[(a+i)*3]=v.x;P[(a+i)*3+1]=v.y;P[(a+i)*3+2]=v.z; v.fromBufferAttribute(r,i).applyMatrix3(nm).normalize(); N[(a+i)*3]=v.x;N[(a+i)*3+1]=v.y;N[(a+i)*3+2]=v.z; }
+        if(g.index) for(let i=0;i<g.index.count;i++) X[b+i]=g.index.array[i]+a; else for(let i=0;i<p.count;i++) X[b+i]=i+a;
+        a+=p.count; b+=g.index?g.index.count:p.count; dead.push(o); }
+      const g=new THREE.BufferGeometry(); g.setAttribute('position',new THREE.BufferAttribute(P,3)); g.setAttribute('normal',new THREE.BufferAttribute(N,3)); g.setIndex(new THREE.BufferAttribute(X,1));
+      const o=new THREE.Mesh(g,L[s].material.clone()); o.material.uniforms=Object.assign({},L[s].material.uniforms); o.frustumCulled=false; atomGrp.add(o); s=e; } });
+  // one letter per atom is one draw call per atom: phones skip them on structures of more than 300 atoms
+  { const fc=atomGrp.userData.frameCache; if(fc&&n>(QA_DEV.points<5e6?300:4000)){ fc.labels.forEach(o=>{ if(o.parent) o.parent.remove(o); }); fc.labels.length=0; } }
+  dead.forEach(o=>{ if(o.parent) o.parent.remove(o); o.geometry.dispose(); if(o.isMesh) o.material.dispose(); });
+  aromaticRingGroup=aromaticRingGroup.filter(g=>{ if(g.children.length) return true; if(g.parent) g.parent.remove(g); return false; });
+  // guide lines of small batches and empty holders go too
+  const tot=atomGrp.children.reduce((s,o)=>s+(o.userData.qaBatch||0),0), id=curMoleculeKey+exactMode+diffuseMode;
+  if(tot&&QA_DEV.last!==id){ QA_DEV.last=id; QA_DEV.top=1; QA_DEV.q=QA_DEV.ok?Math.max(0.2,Math.min(1,QA_DEV.ok/tot)):1; }         // start from what this device has already shown it can draw
+  atomGrp.userData.ptCount=undefined; atomGrp.userData.born=performance.now(); qaApplyQuality();
+}
+function qaApplyQuality(){ if(!atomGrp) return; let n=0;
+  atomGrp.children.forEach(o=>{ if(o.userData.qaBatch){ const k=Math.max(1,Math.round(o.userData.qaBatch*QA_DEV.q)); o.geometry.setDrawRange(0,k); n+=k; } });
+  if(n&&typeof qaMolDim==='function'){ qaMolDim(); atomGrp.userData.ptCount=n; } }
+// Frame-rate watcher: only for batched molecules, only while the page is visible.
+(()=>{ let last=0, acc=0, cnt=0, good=0, bad=0;
+  const tick=t=>{ requestAnimationFrame(tick); const dt=t-last; last=t;
+    const on=moleculeMode&&atomGrp&&atomGrp.userData.born&&!document.hidden&&!(typeof ReactionMode!=='undefined'&&ReactionMode.isActive&&ReactionMode.isActive());
+    if(!on||dt>1500||performance.now()-atomGrp.userData.born<1200){ acc=cnt=0; if(!on&&QA_DEV.ratio<1){ QA_DEV.ratio=1; renderer.setPixelRatio(Math.min(devicePixelRatio||1,2)); renderer.setSize(innerWidth,innerHeight); } return; }
+    acc+=dt; if(++cnt<20&&acc<2500) return; const ms=acc/cnt; acc=cnt=0;
+    if(ms>(qaUserBoost()>1?140:42)){ good=0; if(++bad<2) return; bad=0;
+      if(QA_DEV.q>0.22&&atomGrp.children.some(o=>o.userData.qaBatch)){ QA_DEV.top=QA_DEV.q; QA_DEV.q=Math.max(0.2,QA_DEV.q*Math.max(0.5,34/ms)); qaApplyQuality(); QA_DEV.ok=atomGrp.userData.ptCount||QA_DEV.ok; }
+      else if(QA_DEV.ratio>0.55&&renderer.getPixelRatio()>0.75){ QA_DEV.ratio*=0.75; renderer.setPixelRatio(Math.max(0.75,Math.min(devicePixelRatio||1,2)*QA_DEV.ratio)); renderer.setSize(innerWidth,innerHeight); } }
+    else { bad=0; if(ms<24&&QA_DEV.q<1&&++good>8){ good=0; const q=Math.min(1,QA_DEV.q*1.2); if(q<QA_DEV.top*0.97||QA_DEV.top===1){ QA_DEV.q=q; qaApplyQuality(); QA_DEV.ok=atomGrp.userData.ptCount||QA_DEV.ok; } } } };
+  requestAnimationFrame(tick); })();
+
+// ══════════════════════════════════════════════════════════════════════
+// GIANT STRUCTURES, built on the device: nanotubes of any (n,m), graphene, boron nitride, nanodiamond, and polymers.
+//   "(10,0) nanotube 3 nm" · "double-walled nanotube" · "graphene 12x10" · "polystyrene 40" · "nylon-6,6" · "poly(CC(Cl)) x30"
+// Without a number the size is chosen for this device. A number is honoured up to what the device can carry.
+// ══════════════════════════════════════════════════════════════════════
+const B_POLY={ 'polyethylene|polythene|pe|hdpe':'CC','polypropylene|pp':'CC(C)','polystyrene|ps|styrofoam':'CC(c1ccccc1)','polyvinyl chloride|poly vinyl chloride|pvc':'CC(Cl)','polytetrafluoroethylene|ptfe|teflon':'C(F)(F)C(F)(F)',
+  'polyvinylidene fluoride|pvdf':'CC(F)(F)','polyacrylonitrile|pan|orlon':'CC(C#N)','polymethyl methacrylate|poly methyl methacrylate|pmma|plexiglas|plexiglass|acrylic glass':'CC(C)(C(=O)OC)','polyvinyl alcohol|pva|pvoh':'CC(O)','polyvinyl acetate|pvac':'CC(OC(C)=O)',
+  'polyacrylic acid|paa':'CC(C(=O)O)','polyacrylamide|pam':'CC(C(N)=O)','polyvinylpyrrolidone|pvp|povidone':'CC(N1CCCC1=O)','polyisobutylene|pib|butyl rubber':'CC(C)(C)',
+  'polyisoprene|natural rubber|rubber|latex':'~CC(C)=CC','gutta-percha':'CC(C)=CC','neoprene|polychloroprene':'CC(Cl)=CC','polybutadiene':'~CC=CC','polyacetylene':'C=C',
+  'polyethylene glycol|polyethylene oxide|peg|peo':'CCO','polyoxymethylene|pom|polyacetal|delrin':'CO','polylactic acid|polylactide|pla':'O[C@@H](C)C(=O)','polyglycolic acid|pga':'OCC(=O)','polycaprolactone|pcl':'OCCCCCC(=O)',
+  'nylon 6|nylon-6|perlon':'NCCCCCC(=O)','nylon|nylon 6,6|nylon-6,6|nylon 66|nylon-66':'NCCCCCCNC(=O)CCCCC(=O)','polyethylene terephthalate|pet|polyester|dacron|mylar':'OCCOC(=O)c1ccc(cc1)C(=O)','polybutylene terephthalate|pbt':'OCCCCOC(=O)c1ccc(cc1)C(=O)',
+  'polycarbonate|lexan|makrolon':'Oc1ccc(cc1)C(C)(C)c1ccc(cc1)OC(=O)','kevlar|aramid|twaron':'Nc1ccc(cc1)NC(=O)c1ccc(cc1)C(=O)','nomex':'Nc1cccc(c1)NC(=O)c1cccc(c1)C(=O)','polyurethane|pu':'OCCCCOC(=O)Nc1ccc(cc1)Cc1ccc(cc1)NC(=O)',
+  'peek|polyether ether ketone|polyetheretherketone':'Oc1ccc(cc1)Oc1ccc(cc1)C(=O)c1ccc(cc1)','polyimide|kapton':'N1C(=O)c2cc3C(=O)N(C(=O)c3cc2C1=O)c1ccc(cc1)Oc1ccc(cc1)','polyphenylene sulfide|pps':'Sc1ccc(cc1)','polyphenylene oxide|ppo':'Oc1c(C)cc(cc1C)',
+  'polythiophene':'c1ccc(s1)','p3ht|poly 3-hexylthiophene':'c1cc(CCCCCC)c(s1)','pedot':'c1c2OCCOc2c(s1)','polypyrrole|ppy':'c1ccc([nH]1)','polyaniline|pani':'Nc1ccc(cc1)','polyphenylene vinylene|ppv':'c1ccc(cc1)C=C','polyphenylene|polyparaphenylene|poly p-phenylene|ppp':'c1ccc(cc1)',
+  'polydimethylsiloxane|pdms|silicone':'[Si](C)(C)O','polyglycine':'NCC(=O)','polyalanine|alpha helix|alpha-helix|α-helix':'^-57,-47,180^N[C@@H](C)C(=O)','cellulose|cotton':'O[C@H]1[C@H](O)[C@@H](O)[C@@H](O[C@@H]1CO)','amylose|starch':'O[C@H]1[C@H](O)[C@@H](O)[C@H](O[C@@H]1CO)' };
+const B_POLY_MAP=(()=>{ const m={}; Object.keys(B_POLY).forEach(k=>k.split('|').forEach(n=>{ m[n]=[k.split('|')[0],B_POLY[k]]; })); return m; })();
+const B_POLY_SHORT=/^(pe|pp|ps|pan|pla|pet|pu|pga|pam|paa|pom|pc)$/;
+
+function bGiantParse(raw){
+  const t=String(raw||'').trim(), s=t.toLowerCase().replace(/[‐‑–—]/g,'-').replace(/\s+/g,' ');
+  const nm=/(\d+(?:\.\d+)?)\s*(nm|å|angstroms?)(?![a-z])/.exec(s), len=nm?+nm[1]*(nm[2]==='nm'?10:1):0;
+  if(/nano-?\s?tube|\b(sw|dw|mw)?c?nts?\b/.test(s)&&!/^[a-z]{0,2}\d/.test(s)){
+    const c=/\(?\s*(\d{1,2})\s*,\s*(\d{1,2})\s*\)?/.exec(s), bn=/boron|\bbn\b/.test(s), walls=/double|dwnt|dwcnt/.test(s)?2:/triple|multi|mwnt|mwcnt/.test(s)?3:1;
+    let a=c?+c[1]:/zig-?zag/.test(s)?10:/chiral/.test(s)?8:6, b=c?+c[2]:/zig-?zag/.test(s)?0:/chiral/.test(s)?4:6; if(b>a)[a,b]=[b,a];
+    return {kind:'tube',a,b,bn,walls,len}; }
+  if(/^(graphene|h-?bn|hexagonal boron nitride|boron nitride)\b/.test(s)){ const c=/(\d{1,3})\s*[x×*]\s*(\d{1,3})/.exec(s); if(!/^graphene|sheet|h-?bn|hexagonal/.test(s)) return null; if(/oxide|quantum/.test(s)) return null; return {kind:'sheet',bn:!/^graphene/.test(s),w:c?+c[1]:0,h:c?+c[2]:0,ribbon:/ribbon/.test(s),len}; }
+  if(/^(nano-?\s?diamond|diamond( crystal| lattice| cluster)?)( |$)/.test(s)) return {kind:'diamond',len};
+  // polymers: name, then an optional number of units
+  let k=0, name=s; const u=/^(.*?)[\s(×x*]*(?:n\s*=\s*)?(\d{1,4})\s*\)?\s*(?:-?\s?mers?|units?|monomers?|repeats?)?$/.exec(s);
+  const clean=x=>x.replace(/^poly\s*\(\s*([a-z0-9 ,\-]+)\s*\)$/,'poly$1').replace(/^poly-/,'poly').replace(/\s+(polymer|chain|fibre|fiber|plastic)$/,'').trim();
+  const look=x=>B_POLY_MAP[x]||B_POLY_MAP[clean(x)];
+  const cu=/^poly\s*\((.+)\)\s*(?:[x×*]?\s*(?:n\s*=\s*)?(\d{1,4}))?\s*$/i.exec(t);
+  let hit=look(s); if(!hit&&u&&(hit=look(u[1].trim()))) k=+u[2];
+  if(hit){ const key=k?u[1].trim():s; if(B_POLY_SHORT.test(key)&&t.replace(/[^A-Za-z]/g,'')!==t.replace(/[^A-Za-z]/g,'').toUpperCase()) return null; return {kind:'poly',name:hit[0],unit:hit[1],n:k}; }
+  if(cu){ let x=cu[1].trim().replace(/^\*/,'').replace(/\*$/,''); const m=/^(.*)\(\*\)(.+)$/.exec(x); if(m) x=m[1]+'('+m[2]+')'; let g=null; try{ g=bParseSmiles(x); }catch(e){} if(g&&g.Z.length>=2&&bSplitParts(g).length===1) return {kind:'poly',name:'poly('+x+')',unit:x,n:+cu[2]||0,custom:true}; }
+  return null;
+}
+// neighbours closer than `cut`, by a cell grid (thousands of atoms stay instant)
+function bNear(P,cut){ const G=new Map(), key=(a,b,c)=>a+','+b+','+c, C=P.map(p=>p.map(v=>Math.floor(v/cut))), B=[]; C.forEach((c,i)=>{ const k=key(...c); if(!G.has(k)) G.set(k,[]); G.get(k).push(i); });
+  P.forEach((p,i)=>{ const c=C[i]; for(let a=-1;a<2;a++) for(let b=-1;b<2;b++) for(let d=-1;d<2;d++) (G.get(key(c[0]+a,c[1]+b,c[2]+d))||[]).forEach(j=>{ if(j>i){ const q=P[j], x=(p[0]-q[0])**2+(p[1]-q[1])**2+(p[2]-q[2])**2; if(x<cut*cut) B.push([i,j,1]); } }); }); return B; }
+// drop dangling atoms, close the open valences with hydrogen, set alternating double bonds, list the hexagons
+function bFinishSheet(Z,P,bl,sp3){
+  const cut=bl*1.2; let keep=Z.map((_,i)=>i), B=[], nb=[];
+  for(let r=0;r<6;r++){ P=keep.map(i=>P[i]); Z=keep.map(i=>Z[i]); B=bNear(P,cut); nb=Z.map(()=>[]); B.forEach(([i,j])=>{ nb[i].push(j); nb[j].push(i); }); keep=Z.map((_,i)=>i).filter(i=>nb[i].length>=2); if(keep.length===Z.length) break; }
+  const n=Z.length, sub=(a,b)=>a.map((v,k)=>v-b[k]), nrm=v=>{ const l=Math.hypot(...v)||1; return v.map(x=>x/l); }, rings=[];
+  if(!sp3){
+    const seen=new Set(); for(let s=0;s<n;s++) for(const a of nb[s]) for(const b of nb[s]) if(a<b) for(const c of nb[a]) if(c!==s) for(const d of nb[b]) if(d!==s&&d!==c) for(const e of nb[c]) if(e!==a&&nb[d].includes(e)&&e!==b){ const r=[s,a,c,e,d,b], k=r.slice().sort((x,y)=>x-y).join(); if(new Set(r).size===6&&!seen.has(k)){ seen.add(k); rings.push(r); } }
+    if(Z.every(z=>z===6)){ const m=bPerfectMatching(nb,Z.map(()=>true)); B.forEach(b=>{ if(m[b[0]]===b[1]) b[2]=2; }); } }
+  for(let i=0;i<n;i++){ const d=nb[i].map(j=>nrm(sub(P[j],P[i]))), miss=(sp3?4:3)-d.length; if(miss<=0) continue; const L=Z[i]===5?1.19:Z[i]===7?1.01:1.09, o=nrm([0,1,2].map(k=>-d.reduce((t,v)=>t+v[k],0)));
+    const add=v=>{ P.push(P[i].map((x,k)=>x+L*v[k])); Z.push(1); B.push([i,P.length-1,1]); };
+    if(miss===1) add(o); else { const x=nrm([d[0][1]*d[1][2]-d[0][2]*d[1][1],d[0][2]*d[1][0]-d[0][0]*d[1][2],d[0][0]*d[1][1]-d[0][1]*d[1][0]]); [1,-1].forEach(s=>add(nrm(o.map((v,k)=>v*0.577+s*0.816*x[k])))); } }
+  return {Z,P,bonds:B,rings};
+}
+function bTube(a,b,bn,len,atoms){
+  const cc=bn?1.446:1.42, A=cc*Math.sqrt(3), N=a*a+a*b+b*b, R=A*Math.sqrt(N)/(2*Math.PI), per=2*Math.PI*R*(4/(3*Math.sqrt(3)*cc*cc));        // atoms per Å of length
+  const L=Math.min(len||Math.max(12,Math.min(atoms/per,R*7+8)),QA_DEV.atoms/per), a1=[A*1.5/Math.sqrt(3),A/2], a2=[A*1.5/Math.sqrt(3),-A/2], C=[a*a1[0]+b*a2[0],a*a1[1]+b*a2[1]], cl=Math.hypot(...C), e=[C[0]/cl,C[1]/cl], f=[-e[1],e[0]];
+  const P=[], Z=[], m=Math.ceil((cl+L)/A)+4; for(let i=-m;i<=m;i++) for(let j=-m;j<=m;j++) for(let k=0;k<2;k++){ const x=i*a1[0]+j*a2[0]+k*cc, y=i*a1[1]+j*a2[1], u=x*e[0]+y*e[1], v=x*f[0]+y*f[1];
+    if(u<-1e-4||u>=cl-1e-4||v<0||v>L) continue; const t=2*Math.PI*u/cl; P.push([R*Math.cos(t),v-L/2,R*Math.sin(t)]); Z.push(bn?(k?7:5):6); }
+  return bFinishSheet(Z,P,cc);
+}
+function bSheet(bn,w,h,atoms){ const cc=bn?1.446:1.42, A=cc*Math.sqrt(3), lim=Math.min(atoms,QA_DEV.atoms); if(!w){ w=h=Math.max(3,Math.round(Math.sqrt(lim/2.4))); } if(w*h*2>QA_DEV.atoms){ const f=Math.sqrt(QA_DEV.atoms/(w*h*2)); w=Math.max(2,Math.floor(w*f)); h=Math.max(2,Math.floor(h*f)); }
+  // brick rows: site 1 of a row bonds to the two site-0 atoms of the row below
+  const Q=[],ZZ=[]; for(let r=0;r<=h;r++) for(let c=0;c<=w;c++){ const x0=(c+(r%2?0.5:0))*A, y0=r*1.5*cc; Q.push([x0,y0,.004*Math.sin(x0)]); ZZ.push(bn?5:6); Q.push([x0,y0+cc,.004*Math.cos(x0)]); ZZ.push(bn?7:6); }
+  return Object.assign(bFinishSheet(ZZ,Q,cc),{label:w+'×'+h}); }
+function bDiamond(len,atoms){ const a=3.567, lim=Math.min(len?1e9:atoms*0.62,QA_DEV.atoms*0.6), R=Math.min(len?len/2:1e9,Math.cbrt(lim*a*a*a/8*3/4)), m=Math.ceil(R/a)+1, P=[]; for(let i=-m;i<=m;i++) for(let j=-m;j<=m;j++) for(let k=-m;k<=m;k++) [[0,0,0],[0,.5,.5],[.5,0,.5],[.5,.5,0]].forEach(f=>[0,.25].forEach(s=>{ const p=[(i+f[0]+s-.125)*a,(j+f[1]+s-.125)*a,(k+f[2]+s-.125)*a]; if(Math.abs(p[0])+Math.abs(p[1])+Math.abs(p[2])<=R) P.push(p); }));
+  return bFinishSheet(P.map(()=>6),P,1.545,true); }
+
+// A polymer chain from its repeat unit: three units are folded by the 3D builder, the backbone is set to its best regular
+// shape (stretched, or a helix when side groups would collide), and the middle unit is repeated by its own screw motion.
+function bPolymer(unit,n,atoms){
+  let cis=false, fixed=null; if(unit[0]==='~'){ cis=true; unit=unit.slice(1); } const fx=/^\^([^^]+)\^/.exec(unit); if(fx){ fixed=fx[1].split(',').map(Number); unit=unit.slice(fx[0].length); }
+  const one=bParseSmiles(unit), g=bParseSmiles(unit+unit+unit); if(!one||!g) return null;
+  const heavy=one.Z.filter(z=>z!==1).length, explicitH=/\[H\]/.test(unit); if(explicitH||g.Z.length>900) return null;
+  const uOf=g.Z.map((z,i)=>i<heavy*3?Math.floor(i/heavy):-1); g.bonds.forEach(([i,j])=>{ if(uOf[j]<0) uOf[j]=uOf[i]; if(uOf[i]<0) uOf[i]=uOf[j]; });
+  const link=k=>g.bonds.find(b=>(uOf[b[0]]===k&&uOf[b[1]]===k+1)||(uOf[b[1]]===k&&uOf[b[0]]===k+1)), l0=link(0), l1=link(1); if(!l0||!l1) return null;
+  const t0=uOf[l0[0]]===0?l0[0]:l0[1], h1=l0[0]===t0?l0[1]:l0[0], t1=uOf[l1[0]]===1?l1[0]:l1[1], h2=l1[0]===t1?l1[1]:l1[0], h0=h1-heavy, t2=t1+heavy;
+  let P=bEmbed3D(g.Z,g.bonds,null,{seed:5,chiral:g.chiral,ez:[],q:g.q,iters:g.Z.length>200?900:undefined}); if(!P) return null; P=P.map(p=>p.slice());
+  const nb=g.Z.map(()=>[]), ord={}; g.bonds.forEach(([i,j,o])=>{ nb[i].push(j); nb[j].push(i); ord[i+'-'+j]=ord[j+'-'+i]=o; });
+  const from={[h0]:-1}, qu=[h0]; while(qu.length){ const x=qu.shift(); nb[x].forEach(y=>{ if(from[y]===undefined){ from[y]=x; qu.push(y); } }); } const path=[]; for(let x=t2;x!==-1;x=from[x]) path.unshift(x);
+  const arom=new Set(); EngineBridge.deriveAromaticRings({atoms:g.Z.map((z,i)=>({Z:z,formalCharge:g.q[i]||0})),bonds:g.bonds}).forEach(r=>r.atoms.forEach(x=>arom.add(x)));
+  const downstream=(a,b)=>{ const s=new Set([b]), st=[b]; while(st.length){ const x=st.pop(); for(const y of nb[x]){ if(x===b&&y===a) continue; if(y===a) return null; if(!s.has(y)){ s.add(y); st.push(y); } } } return s; };
+  const S=(a,b)=>[a[0]-b[0],a[1]-b[1],a[2]-b[2]], X=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]], D=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2], U=a=>{ const l=Math.hypot(...a)||1; return a.map(v=>v/l); };
+  const dih=(a,b,c,d)=>{ const u=S(P[b],P[a]), v=S(P[c],P[b]), w=S(P[d],P[c]), m=X(u,v), k=X(v,w); return Math.atan2(Math.hypot(...v)*D(u,k),D(m,k)); };
+  // the turnable backbone bonds of one unit, each with its copies in the three units
+  const slots=new Map(); for(let i=1;i+2<path.length;i++){ const b=path[i], c=path[i+1], o=ord[b+'-'+c]; const ds=downstream(b,c); if(!ds||nb[b].length<2||nb[c].length<2) continue; const key=(b%heavy)+'-'+(c%heavy);
+    if(!slots.has(key)){ const db=o===2, sp2=x=>arom.has(x)||nb[x].some(y=>ord[x+'-'+y]===2), ar=arom.has(b)||arom.has(c), am=!db&&sp2(b)&&sp2(c)===false&&[7,8].includes(g.Z[c])&&!arom.has(b)||!db&&sp2(c)&&[7,8].includes(g.Z[b])&&!arom.has(c), both=arom.has(b)&&arom.has(c);
+      slots.set(key,{L:[],opt:db?[cis?0:180]:am?[180]:both?(g.Z.some(z=>z===16)||heavy<6?[180,150]:[142,-142,38]):ar?[180,145,-145,90,-90,40,-40,0]:sp2(b)||sp2(c)?[180,120,-120,100]:[180,60,-60,165,-165,150,-150,75,-75]}); }
+    slots.get(key).L.push([path[i-1],b,c,path[i+2],ds]); }
+  const keys=[...slots.keys()], turn=(q,deg)=>{ const [a,b,c,d,ds]=q, t=deg*Math.PI/180-dih(a,b,c,d), e=U(S(P[c],P[b])), C=Math.cos(t), s=Math.sin(t), o=P[b]; ds.forEach(x=>{ const v=S(P[x],o), k=D(e,v), w=X(e,v); for(let i=0;i<3;i++) P[x][i]=o[i]+v[i]*C+w[i]*s+e[i]*k*(1-C); }); };
+  if(fixed&&fixed.length) keys.forEach((k,i)=>{ const s=slots.get(k), [,b,c]=s.L[0]; const zb=g.Z[b], cb=nb[c].some(y=>g.Z[y]===8&&ord[c+'-'+y]===2), bb=nb[b].some(y=>g.Z[y]===8&&ord[b+'-'+y]===2); s.opt=[zb===7?fixed[0]:cb&&!bb?fixed[1]:fixed[2]]; });
+  const second=path[path.indexOf(h1)+1], mid=g.Z.map((_,i)=>i).filter(i=>uOf[i]===1);
+  const frame=(t,h,s)=>{ const x=U(S(P[h],P[t])), z=U(X(x,S(P[s],P[h]))), y=X(z,x); return {o:P[h].slice(),x,y,z}; };
+  const motion=()=>{ const A=frame(t0,h1,second), B=frame(t1,h2,second+heavy); const R=[0,1,2].map(i=>[0,1,2].map(j=>B.x[i]*A.x[j]+B.y[i]*A.y[j]+B.z[i]*A.z[j])); return {R,t:[0,1,2].map(i=>B.o[i]-D(R[i],A.o))}; };
+  const go=(T,p)=>[D(T.R[0],p)+T.t[0],D(T.R[1],p)+T.t[1],D(T.R[2],p)+T.t[2]];
+  const inside=[]; mid.forEach((x,i)=>{ const d={[x]:0}, q=[x]; while(q.length){ const y=q.shift(); if(d[y]===3) continue; nb[y].forEach(z=>{ if(d[z]===undefined){ d[z]=d[y]+1; q.push(z); } }); } mid.forEach((y,k)=>{ if(k>i&&d[y]===undefined) inside.push([x,y]); }); });
+  const cost=()=>{ const T=motion(); let c=0; for(const [x,y] of inside){ const a=P[x], b=P[y], d2=(a[0]-b[0])**2+(a[1]-b[1])**2+(a[2]-b[2])**2, hh=(g.Z[x]===1)+(g.Z[y]===1), lim=[2.75,2.35,2.0][hh]; if(d2<lim*lim) c+=(lim-Math.sqrt(d2))*2; } const base=mid.map(i=>P[i]); let cur=base; const first=base;
+    for(let k=1;k<=7;k++){ cur=cur.map(p=>go(T,p)); for(let i=0;i<mid.length;i++) for(let j=0;j<mid.length;j++){ const a=first[i], b=cur[j], d2=(a[0]-b[0])**2+(a[1]-b[1])**2+(a[2]-b[2])**2; if(d2>11) continue; const hh=(g.Z[mid[i]]===1)+(g.Z[mid[j]]===1), lim=[3.15,2.55,2.05][hh]; if(d2>=lim*lim) continue; if(k===1&&near1.has(mid[i]+'-'+mid[j])) continue; c+=(lim-Math.sqrt(d2))*(hh===2?1.5:2); } }
+    const end=S(cur[0],first[0]); return {c,ext:Math.hypot(...end)/7}; };
+  const near1=new Set(); { const uH={}; mid.forEach((x,i)=>{ uH[i]=x; }); // pairs of neighbouring units that are at most three bonds apart, by position in the unit
+    const twin=new Map(); mid.forEach(x=>{ if(x<heavy*3) twin.set(x+heavy,x); else { const p=nb[x][0], sib=nb[p].filter(y=>g.Z[y]===1), sb=nb[p+heavy].filter(y=>g.Z[y]===1); const k=sib.indexOf(x); if(sb[k]!==undefined) twin.set(sb[k],x); } });
+    mid.forEach(x=>{ const d={[x]:0}, q=[x]; while(q.length){ const y=q.shift(); if(d[y]===3) continue; nb[y].forEach(z=>{ if(d[z]===undefined){ d[z]=d[y]+1; q.push(z); if(uOf[z]===2&&twin.has(z)) near1.add(x+'-'+twin.get(z)); } }); } }); }
+  const cur=keys.map(k=>slots.get(k).opt[0]); const set=(i,v)=>{ slots.get(keys[i]).L.forEach(q=>turn(q,v)); cur[i]=v; }; keys.forEach((k,i)=>set(i,cur[i]));
+  const val=()=>{ const r=cost(); return r.c+cur.reduce((s,v,i)=>s+Math.max(0,slots.get(keys[i]).opt.indexOf(v))*.04,0)-r.ext*.03; };
+  let best=val(), bestV=cur.slice();
+  if(keys.length&&cost().c>.05){ const free=keys.map((k,i)=>i).filter(i=>slots.get(keys[i]).opt.length>1), full=free.reduce((p,i)=>p*slots.get(keys[i]).opt.length,1);
+    if(full<=260){ const rec=k=>{ if(k===free.length){ const v=val(); if(v<best-1e-6){ best=v; bestV=cur.slice(); } return; } slots.get(keys[free[k]]).opt.forEach(o=>{ set(free[k],o); rec(k+1); }); }; rec(0); }
+    else { let seed=11; const rnd=()=>(seed=(seed*16807)%2147483647)/2147483647; for(let r=0;r<5;r++){ keys.forEach((k,i)=>set(i,r?slots.get(k).opt[Math.floor(rnd()*slots.get(k).opt.length)]:bestV[i])); let loc=val(); for(let it=0,im=true;it<3&&im;it++){ im=false; free.forEach(i=>{ const keep=cur[i]; let bo=keep; slots.get(keys[i]).opt.forEach(o=>{ set(i,o); const v=val(); if(v<loc-1e-6){ loc=v; bo=o; im=true; } }); set(i,bo); }); } if(loc<best-1e-6){ best=loc; bestV=cur.slice(); } } }
+    bestV.forEach((v,i)=>set(i,v)); }
+  const per=mid.length, max=Math.max(1,Math.floor(QA_DEV.atoms/per)); n=Math.min(max,n||Math.max(3,Math.min(Math.round(atoms/per),Math.round((atoms<400?42:64)/Math.max(1,cost().ext)))));
+  const T=motion(), Z=[], Q=[], bonds=[], q=[], chir=[], ix={}; mid.forEach((x,i)=>{ ix[x]=i; }); const inner=g.bonds.filter(b=>uOf[b[0]]===1&&uOf[b[1]]===1), rs=EngineBridge.deriveAromaticRings({atoms:g.Z.map((z,i)=>({Z:z,formalCharge:g.q[i]||0})),bonds:g.bonds}).map(r=>r.atoms).filter(r=>r.every(x=>uOf[x]===1)), rings=[]; void chir;
+  let C=mid.map(x=>P[x].slice()); const first=C, prevT=P[t0].slice(); let last=C;
+  for(let k=0;k<n;k++){ if(k) C=C.map(p=>go(T,p)); const o=k*per; C.forEach((p,i)=>{ Q.push(p); Z.push(g.Z[mid[i]]); q.push(g.q[mid[i]]||0); }); inner.forEach(b=>bonds.push([ix[b[0]]+o,ix[b[1]]+o,b[2]])); if(k) bonds.push([ix[t1]+o-per,ix[h1]+o,l1[2]]); rs.forEach(r=>rings.push(r.map(x=>ix[x]+o))); last=C; }
+  const cap=(i,to,z)=>{ const p=Q[i], d=U(S(to,p)), L=z===8?1.36:({6:1.09,7:1.01,8:.96,14:1.48,16:1.34}[Z[i]]||1.1); Q.push(p.map((v,k)=>v+d[k]*L)); Z.push(z); q.push(0); bonds.push([i,Q.length-1,1]); return d; };
+  cap(ix[h1],prevT,1); const e=ix[t1]+(n-1)*per, nextH=go(T,last[ix[h1]]), acid=g.Z[t1]===6&&!arom.has(t1)&&(g.Z[h1]===8||nb[t1].some(y=>g.Z[y]===8&&ord[t1+'-'+y]===2));
+  if(acid){ cap(e,nextH,8); const o=Q.length-1, s=go(T,last[ix[second]]||last[ix[h1]]); const d=U(S(s,nextH)); Q.push(Q[o].map((v,k)=>v+d[k]*.96)); Z.push(1); q.push(0); bonds.push([o,Q.length-1,1]); } else cap(e,nextH,1);
+  return {Z,P:Q,bonds,q,rings,n,max};
+}
+function bResolveGiant(raw){
+  let s=null; try{ s=bGiantParse(raw); }catch(e){ return null; } if(!s) return null;
+  try{
+    const want=QA_DEV.want; let r=null, name='', auto=false, asked=0;
+    if(s.kind==='tube'){ if(s.a*s.a+s.a*s.b+s.b*s.b<16) s.a=4+s.b; if(s.a+s.b>60) return null; auto=!s.len; const parts=[], share=[0,1,2.9,5.6][s.walls]; for(let w=0;w<s.walls;w++) parts.push(bTube(s.a+w*(s.b?5:9),s.b+(s.b===s.a?w*5:s.b?w*5:0),s.bn,s.len||(s.walls>1?Math.max(12,want*1.4/(share*(2*Math.PI*.783*Math.sqrt(s.a*s.a+s.a*s.b+s.b*s.b)/2*.38))):0),want));
+      r={Z:[],P:[],bonds:[],rings:[]}; parts.forEach(p=>{ const o=r.Z.length; r.Z.push(...p.Z); p.P.forEach(x=>r.P.push(x)); p.bonds.forEach(b=>r.bonds.push([b[0]+o,b[1]+o,b[2]])); p.rings.forEach(x=>r.rings.push(x.map(i=>i+o))); });
+      const y=r.P.map(p=>p[1]); name=(s.walls>1?['','','Double-walled ','Triple-walled '][s.walls]:'')+(s.bn?'BN nanotube':'Carbon nanotube').replace(/^C/,s.walls>1?'c':'C')+' ('+s.a+','+s.b+')'; asked=(Math.max(...y)-Math.min(...y))/10; if(s.len&&asked*10<s.len*.93) auto=true; r.size=asked.toFixed(1)+' nm'; }
+    else if(s.kind==='sheet'){ if(s.ribbon&&!s.w){ s.w=5; s.h=Math.max(8,Math.round(want/11)); } r=bSheet(s.bn,s.w,s.h,want); auto=!s.w||(!s.ribbon&&r.label!==s.w+'×'+s.h); name=(s.bn?'Hexagonal boron nitride':s.ribbon?'Graphene nanoribbon':'Graphene')+' '+r.label; r.size=r.label; }
+    else if(s.kind==='diamond'){ r=bDiamond(s.len,want); auto=!s.len; name='Nanodiamond'; const x=r.P.map(p=>p[0]); r.size=((Math.max(...x)-Math.min(...x))/10).toFixed(1)+' nm'; }
+    else { r=bPolymer(s.unit,s.n,want); if(!r) return null; auto=!s.n||r.n<s.n; name=(s.custom?s.name:/^(kevlar|nylon|pedot|p3ht|peek)/.test(s.name)?s.name.replace(/^(pedot|p3ht|peek)/,x=>x.toUpperCase()).replace(/^[kn]/,x=>x.toUpperCase()):bTitleCase(s.name))+' ×'+r.n; r.size='×'+r.n; }
+    if(!r||r.Z.length<8||r.P.some(p=>p.some(v=>!isFinite(v)))) return null;
+    const slug='big-'+name.toLowerCase().replace(/[^a-z0-9]+/g,'-')+'-'+r.Z.length, old=MOLECULES.find(m=>m.key==='build:'+slug); if(old) return {status:'rendered',key:old.key,mol:old};
+    const o=bRegisterGraph({Z:r.Z,bonds:r.bonds,q:r.q||r.Z.map(()=>0),P:r.P,label:'giant'},name,slug,{giant:{size:r.size,auto,atoms:r.Z.length}}); if(!o) return null;
+    const back={}; o.mol.srcIndex.forEach((x,i)=>{ back[x]=i; }); o.mol.aromaticRings=r.rings.map(a=>({atoms:a.map(i=>back[i])})); return o;
+  }catch(e){ console.warn('[Build] giant structure:',e); return null; }
+}
+window.bResolveGiant=bResolveGiant;
+window.QA_I18N&&(function(d){for(var k in d)QA_I18N.add(k,{"sim.runbuild.giant_auto":d[k]});})({"en":"{atoms} atoms, sized for this device ({size}). Add a number for a longer one, e.g. “polystyrene 40” or “(10,0) nanotube 3 nm”.","de":"{atoms} Atome, Größe passend zu diesem Gerät ({size}). Mit einer Zahl wird es länger, z. B. „polystyrene 40“ oder „(10,0) nanotube 3 nm“.","fr":"{atoms} atomes, taille adaptée à cet appareil ({size}). Ajoutez un nombre pour l’allonger, p. ex. « polystyrene 40 » ou « (10,0) nanotube 3 nm ».","es":"{atoms} átomos, tamaño adaptado a este dispositivo ({size}). Añade un número para alargarlo, p. ej. «polystyrene 40» o «(10,0) nanotube 3 nm».","it":"{atoms} atomi, dimensione adatta a questo dispositivo ({size}). Aggiungi un numero per allungarlo, ad es. «polystyrene 40» o «(10,0) nanotube 3 nm».","el":"{atoms} άτομα, μέγεθος για αυτή τη συσκευή ({size}). Πρόσθεσε έναν αριθμό για μεγαλύτερο, π.χ. «polystyrene 40» ή «(10,0) nanotube 3 nm».","ru":"{atoms} атомов, размер подобран для этого устройства ({size}). Добавьте число, чтобы удлинить: «polystyrene 40» или «(10,0) nanotube 3 nm».","ar":"{atoms} ذرة، بحجم مناسب لهذا الجهاز ({size}). أضف رقمًا لبنية أطول، مثل ⁦polystyrene 40⁩ أو ⁦(10,0) nanotube 3 nm⁩.","bn":"{atoms}টি পরমাণু, এই ডিভাইসের উপযোগী আকার ({size})। আরও লম্বা করতে সংখ্যা যোগ করুন, যেমন “polystyrene 40” বা “(10,0) nanotube 3 nm”।","hi":"{atoms} परमाणु, इस डिवाइस के अनुसार आकार ({size})। लंबा बनाने के लिए संख्या जोड़ें, जैसे “polystyrene 40” या “(10,0) nanotube 3 nm”।","ja":"原子{atoms}個、この端末に合わせたサイズです（{size}）。数字を付けると長くなります。例：「polystyrene 40」「(10,0) nanotube 3 nm」","ko":"원자 {atoms}개, 이 기기에 맞춘 크기입니다({size}). 숫자를 붙이면 더 길어집니다. 예: “polystyrene 40”, “(10,0) nanotube 3 nm”","zh":"{atoms} 个原子，大小已按此设备选择（{size}）。加上数字可以更长，例如“polystyrene 40”或“(10,0) nanotube 3 nm”。"});
+
 async function resolveMolecule(rawInput){
+  { const g=bResolveGiant(rawInput); if(g) return g; }
   let trimmed=String(rawInput||'').trim(), smilesFirst=false;
   if(/^smiles:/i.test(trimmed)){ trimmed=trimmed.replace(/^smiles:\s*/i,''); smilesFirst=true; }
   else if(/^[A-Za-z0-9@+\-\[\]()=#$%\\/.:*]+$/.test(trimmed) && (/[=#@\[\]\/\\]/.test(trimmed) || /[cnos][0-9]/.test(trimmed)) && !bParseComplexInput(trimmed)){
@@ -46995,7 +47476,7 @@ async function runBuild(query){
 document.getElementById('build-input')?.addEventListener('keydown', e=>{ if(e.key==='Enter') runBuild(); });
 
 // ── Quick-example chips for Build mode ──────────────────────────────────
-const BUILD_EXAMPLES=['caffeine','aspirin','glucose','cholesterol','penicillin g','H2SO4','SO4 2-','NH4+','XeOF4','H2O2','C2H6O','ethane','but-2-ene','1-butyne','ethanol','propanoic acid','butan-2-one','1,2-dichloroethane','toluene','chlorobenzene','phenol','aniline','diethyl ether','cyclododecane','dodecane'];
+const BUILD_EXAMPLES=['(6,6) nanotube','double-walled nanotube','graphene','nanodiamond','polystyrene','nylon-6,6','Kevlar','cellulose','polythiophene','polyalanine','poly(CC(Cl)) x20','heme','caffeine','aspirin','glucose','cholesterol','penicillin g','H2SO4','SO4 2-','NH4+','XeOF4','H2O2','C2H6O','ethane','but-2-ene','1-butyne','ethanol','propanoic acid','butan-2-one','1,2-dichloroethane','toluene','chlorobenzene','phenol','aniline','diethyl ether','cyclododecane','dodecane'];
 (function renderBuildExamples(){
   const grid=document.getElementById('build-examples');
   if(!grid) return;
@@ -49889,7 +50370,7 @@ function loop(){
   // independent of the mouse-drag/auto-spin above (which just turns the
   // whole molecule to look at it from another angle).
   // rotateY turns about the ring's OWN axis; adding to rotation.y changes one Euler angle, which tips every tilted ring over
-  aromaticRingGroup.forEach(g=>{ g.rotateY(dt*PI_SPIN_SPEED); });
+  aromaticRingGroup.forEach(g=>{ if(!g.userData.still) g.rotateY(dt*PI_SPIN_SPEED); });
   const _fc = atomGrp && atomGrp.userData.frameCache;
   if(_fc){
     // Large molecule (see buildMolecule): update only the cached lights and
@@ -53004,7 +53485,7 @@ const ReactionMode=(function(){
       if(a.length>1)o.holder.quaternion.copy(rxTurn(o.sp,orientation(geom(o.sp.k).pts,a.map(g=>P[g]))));
       OV_Q.setFromAxisAngle(OV_AX,tm*PI_SPIN_SPEED);
       const wf=o.spin.length?sm(clamp((w-.35)/.65)):w;   // the aromatic ring cloud fades in LAST, once the σ framework is already there: no sudden pop
-      o.spin.forEach(e=>{e.quaternion.copy(e.userData.qBase).multiply(OV_Q);e.scale.setScalar(.3+.7*wf);});   // ring grows in as it forms; circulates about its own axis
+      o.spin.forEach(e=>{e.quaternion.copy(e.userData.qBase);if(!e.userData.still)e.quaternion.multiply(OV_Q);e.scale.setScalar(.3+.7*wf);});   // ring grows in as it forms; circulates about its own axis
       o.setFade(wf);
     }));
   }
