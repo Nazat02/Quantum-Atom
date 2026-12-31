@@ -150,6 +150,7 @@ addEventListener('wheel',function(e){if(e.ctrlKey&&e.cancelable)e.preventDefault
 </script>
 <style>html,body{touch-action:pan-x pan-y;overscroll-behavior-x:none}canvas{touch-action:none}#hero-stage,#hero-orbital{touch-action:pan-y}</style>
 <meta charset="UTF-8">
+<style id="qa-first">html:not(.qa-ready) nav>*:not(.nav-logo){opacity:0!important}</style><script>setTimeout(function(){document.documentElement.classList.add("qa-ready","qa-done")},7000)</script>
 <meta name="google" content="notranslate">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <!-- System bars (Android status + navigation bar of the installed app) take this colour: keep it equal to the page background so the app reads edge to edge. -->
@@ -419,7 +420,9 @@ addEventListener('wheel',function(e){if(e.ctrlKey&&e.cancelable)e.preventDefault
   QA.resolve = function () {
     var q = null;
     try { var m = /[?&]lang=([\w-]+)/.exec(root.location.search); if (m) q = m[1]; } catch (e) {}
-    var c = closest(q) || closest(readStore());
+    var kept = null;
+    try { var nm = /^qa-lang:([\w-]+)$/.exec(root.name || ''); if (nm) { root.name = ''; kept = closest(nm[1]); if (kept) writeStore(kept); } } catch (e) {}
+    var c = closest(q) || kept || closest(readStore());
     if (c) return c;
     var navs = (root.navigator && (root.navigator.languages || [root.navigator.language])) || [];
     for (var i = 0; i < navs.length; i++) { c = closest(navs[i]); if (c) return c; }
@@ -649,6 +652,7 @@ addEventListener('wheel',function(e){if(e.ctrlKey&&e.cancelable)e.preventDefault
         root.history.replaceState(null, '', u.toString());
       }
     } catch (e) {}
+    try { root.name = 'qa-lang:' + code; } catch (e) {}   // local files: a reload can overtake the storage write, the tab name cannot be lost
     try { root.location.reload(); } catch (e) {}
   };
 
@@ -30629,6 +30633,338 @@ try{new MutationObserver(apply).observe(d,{attributes:true,attributeFilter:['dat
 html[data-lux="on"] .qa-ai-badge{background:linear-gradient(135deg,#ff9f0a,#ff6a00);}
 #labs,#dft,#ai,#themes,#more{scroll-margin-top:80px;}
 </style>
+<style id="golden-system">
+/* ════════════════════════════════════════════════════════════════
+   GOLDEN SYSTEM · landing (index_dark / index_light)
+   Spacing = Fibonacci (φ in whole px) · Type = √φ steps from 16px
+   Layout splits = 61.8 / 38.2 · loaded last so it wins the cascade
+   ════════════════════════════════════════════════════════════════ */
+:root{
+  --phi:1.618;
+  --g1:3px;--g2:5px;--g3:8px;--g4:13px;--g5:21px;--g6:34px;--g7:55px;--g8:89px;--g9:144px;
+  --t-xs:.786rem;   /* 12.6 */
+  --t-sm:.887rem;   /* 14.2 */
+  --t-md:1rem;      /* 16   */
+  --t-lg:1.272rem;  /* 20.4 */
+  --t-xl:1.618rem;  /* 25.9 */
+  --t-2xl:2.058rem; /* 32.9 */
+  --t-3xl:2.618rem; /* 41.9 */
+  --t-4xl:3.33rem;  /* 53.3 */
+  --t-5xl:4.236rem; /* 67.8 */
+  --r-sm:5px;--r-md:8px;--r-lg:13px;--r-xl:21px;
+  --wrap:1320px;--gutter:55px;--nav-h:65px;
+  --lh-body:1.618;--lh-tight:1.05;
+}
+@media(max-width:1100px){:root{--gutter:34px}}
+@media(max-width:600px){:root{--gutter:21px}}
+
+/* ── one shared content edge: nav, hero, sections, footer all line up ── */
+html nav{padding-inline:max(var(--gutter),calc((100% - var(--wrap))/2 + var(--gutter)))}
+html .section-inner,html .stats-inner,html .footer-inner,
+html .cta-inner,html .big-quote-inner{
+  max-width:var(--wrap);margin-inline:auto;padding-inline:var(--gutter)}
+html .section-inner{padding-block:var(--g8)}
+html #contribute .section-inner{padding-top:var(--g8)}
+html .cta-inner{padding-block:var(--g9)}
+html .big-quote-inner{padding-block:var(--g8)}
+html .footer-inner{padding-block:var(--g6);gap:var(--g5)}
+section[id]{scroll-margin-top:calc(var(--nav-h) + var(--g5))}
+
+/* ── nav ── */
+html .nav-logo{gap:var(--g4)}
+html .nav-links{gap:0}
+html .nav-link{padding:var(--g3);border-radius:var(--r-md)}
+html .nav-actions{gap:var(--g3)}
+html .nav-cta{padding:var(--g3) var(--g4);border-radius:var(--r-md)}
+html nav{gap:var(--g5)}
+
+/* ── hero: the stray #main anchor was taking grid cell 1 and pushing the
+      orbital below the fold. Pull it out of flow, then split 61.8 / 38.2 ── */
+html #hero>#main{position:absolute;width:0;height:0}
+html #hero{max-width:var(--wrap);padding:calc(var(--nav-h) + var(--g7)) var(--gutter) var(--g7);
+  grid-template-columns:minmax(0,1.618fr) minmax(0,1fr);gap:var(--g6) var(--g7);align-items:center}
+html .hero-copy{grid-column:1;grid-row:1}
+html .hero-visual{grid-column:2;grid-row:1;gap:var(--g4)}
+html .hero-stage{max-height:min(calc(100svh - var(--nav-h) - var(--g8)),620px)}
+html .hero-eyebrow{margin-bottom:var(--g5);font-size:var(--t-sm)}
+html .hero-title{font-size:clamp(4.236rem,9.4vw,8.97rem);margin-bottom:0}
+html .hero-sub{font-size:var(--t-lg);line-height:var(--lh-body);max-width:32em;margin:var(--g6) 0 var(--g7)}
+html .hero-actions{gap:var(--g4)}
+html .hero-actions>a{min-height:55px;padding:0 var(--g6);align-items:center;border-radius:var(--r-md)}
+html .hero-visual figcaption{font-size:var(--t-sm);line-height:var(--lh-body);max-width:42ch}
+
+/* ── stats strip ── */
+html .stat-item{padding:var(--g6) var(--g4)}
+html .stat-num{font-size:clamp(var(--t-2xl),4vw,var(--t-3xl))}
+html #stats .stat-label{margin-top:var(--g3);font-size:var(--t-sm)}
+
+/* ── sticky-rail sections: rail 38.2 / content 61.8 ── */
+html .section-inner.split{grid-template-columns:minmax(0,1fr) minmax(0,1.618fr);gap:var(--g6) var(--g7)}
+html .sec-head{top:calc(var(--nav-h) + var(--g6))}
+html .section-eyebrow{font-size:var(--t-sm);gap:var(--g4);margin-bottom:var(--g4)}
+html .section-eyebrow::before{width:var(--g5)}
+html .section-title{font-size:clamp(var(--t-3xl),4.4vw,var(--t-5xl));margin-bottom:var(--g5)}
+html .section-inner.split .section-title{font-size:clamp(var(--t-2xl),3.3vw,var(--t-4xl))}
+html #contribute .section-title{font-size:clamp(var(--t-3xl),5.2vw,var(--t-5xl))}
+html .section-body{font-size:var(--t-md);line-height:var(--lh-body)}
+html .prose-p,html .bc-body,html .qn-body,html .prob-body,html .why-body,html .feat-body,
+html .step-body,html .tl-body,html .orb-desc-text,html .ct-b-body,html .fact-desc,html .quo{
+  font-size:var(--t-md);line-height:var(--lh-body)}
+html .prose-p+.prose-p{margin-top:var(--g5)}
+
+/* ── card grids: one gap ── */
+html .why-grid,html .features-grid,html .problems-grid,html .quotes-grid,
+html .compare-grid{gap:var(--g5)}
+html .bohr-layout,html .two-col{gap:var(--g6)}
+html .ct-layout{gap:var(--g7);margin-top:var(--g7)}
+html .orb-deep-grid{gap:var(--g5)}
+html .fact-strip{gap:var(--g5);margin-top:var(--g7);border-top:0}
+
+/* ── cards: one radius, one padding, bottom-aligned tags ── */
+html .feat-card,html .why-card,html .prob-card,html .quote-card,html .step,
+html .fact-cell,html .bohr-card,html .tl-content,html .ct-b-item{
+  padding:var(--g6);border-radius:var(--r-lg)}
+html .bohr-card,html .ct-b-item{padding:var(--g5) var(--g6)}
+html .feat-card,html .why-card,html .prob-card,html .quote-card{display:flex;flex-direction:column;gap:0}
+html .feat-tag,html .prob-solved{margin-top:auto}
+html .feat-body+.feat-tag,html .prob-body+.prob-solved{margin-top:auto}
+html .feat-card>.feat-body,html .prob-card>.prob-body{margin-bottom:var(--g5)}
+html .feat-icon,html .why-icon{width:42px;height:42px;border-radius:var(--r-md);margin-bottom:var(--g5)}
+html .bc-icon{border-radius:var(--r-sm)}
+html .feat-title,html .why-title,html .prob-title,html .bc-title,html .tl-title-t,html .step-title{
+  font-size:var(--t-lg);line-height:1.272;margin-bottom:var(--g3)}
+html .feat-tag,html .tl-tag{font-size:var(--t-xs);padding:var(--g1) var(--g4);margin-top:var(--g4)}
+html .orb-deep-card,html .compare-col,html .hero-stage,html .atom-diagram+*{border-radius:var(--r-lg)}
+html .orb-head,html .orb-body-section{padding:var(--g5) var(--g6)}
+html .orb-head{gap:var(--g5)}
+html .orb-props{gap:var(--g3)}
+html .orb-prop{padding:var(--g3) var(--g4);border-radius:var(--r-md)}
+html .compare-head{padding:var(--g6) var(--g6) var(--g5)}
+html .compare-row{padding:var(--g4) var(--g6)}
+
+/* timeline: dot column + 34px gutter, cards spaced by 21 */
+html .tl-item{column-gap:var(--g6)}
+html .tl-content{margin-bottom:var(--g5)}
+html .tl-dot-wrap{padding-top:var(--g6)}
+
+/* steps (a real sequence): number column = 55 */
+html .step{grid-template-columns:var(--g7) minmax(0,1fr);column-gap:var(--g5)}
+html .steps{gap:var(--g5)}
+html .step-num{font-size:var(--t-4xl)}
+
+/* element mini-grid */
+html .el-mini-grid{gap:var(--g2)}
+
+/* CTA + quote bands share the content edge, text keeps a readable measure */
+html .bq-text{max-width:22ch}
+html .cta-title{max-width:12ch}
+html .cta-sub{font-size:var(--t-lg);line-height:var(--lh-body);margin-bottom:var(--g6)}
+
+/* buttons anywhere on the page */
+html .btn-primary,html .btn-secondary{border-radius:var(--r-md);gap:var(--g3)}
+
+/* ── tablet ── */
+@media(max-width:1100px){
+  html #hero{grid-template-columns:1fr;padding-top:calc(var(--nav-h) + var(--g6))}
+  html .hero-copy,html .hero-visual{grid-column:1;grid-row:auto}
+  html .hero-stage{max-width:min(100%,560px);max-height:none}
+  html .section-inner.split{grid-template-columns:1fr;gap:var(--g6)}
+  html .sec-head{position:static}
+  html .section-inner{padding-block:var(--g7)}
+}
+/* ── phone ── */
+@media(max-width:600px){
+  html .hero-title{font-size:clamp(3.33rem,19vw,5.38rem)}
+  html .hero-sub{font-size:var(--t-md);margin:var(--g5) 0 var(--g6)}
+  html .hero-actions{gap:var(--g4)}
+  html .hero-actions>a{min-height:55px;width:100%;justify-content:center}
+  html .feat-card,html .why-card,html .prob-card,html .quote-card,html .step,
+  html .fact-cell,html .tl-content{padding:var(--g5)}
+  html .bohr-card,html .ct-b-item{padding:var(--g5)}
+  html .orb-head,html .orb-body-section,html .compare-head{padding:var(--g5)}
+  html .compare-row{padding:var(--g4) var(--g5)}
+  html .tl-item{column-gap:var(--g4)}
+  html .tl-dot-wrap{padding-top:var(--g5)}
+  html .step{grid-template-columns:var(--g6) minmax(0,1fr);column-gap:var(--g4)}
+  html .step-num{font-size:var(--t-2xl)}
+  html .cta-inner{padding-block:var(--g8)}
+}
+html .feat-tag,html .tl-tag,html .prob-solved,html .feat-icon,html .why-icon{align-self:flex-start}
+
+</style>
+<style id="elegant-theme-dark">
+/* ELEGANT THEME · landing (dark). Midnight navy with soft rose and periwinkle; loaded last. */
+#elegant-waves{display:none}
+html[data-theme-elegant="on"] #elegant-waves{display:block;position:fixed;inset:0;width:100%;height:100%;z-index:0;pointer-events:none;opacity:.5}
+html[data-theme-elegant="on"]{
+  color-scheme:dark;
+  --ink:#000;--surface:#070708;--surface-2:#0e0e10;--oxblood:#0a0a0c;
+  --text:#f3f5ff;--muted:#b6bfdc;--faint:#8791b8;
+  --line:rgba(255,255,255,.13);--line-strong:rgba(255,255,255,.28);
+  --ember:#f080b8;--ember-hi:#f7a8cb;--flame:#8f6fe8;--amber:#7fa8ff;
+  --cx-40:rgba(240,128,184,.45);--cx-20:rgba(240,128,184,.25);--cx-10:rgba(240,128,184,.14);--cx-06:rgba(240,128,184,.08);
+  --glass:rgba(255,255,255,.04);--glass-hi:rgba(255,255,255,.08);--glass-border:rgba(255,255,255,.14);--glass-border-hi:rgba(240,128,184,.45);
+  --eink:#0a0e26;--egrad:linear-gradient(135deg,#f080b8 0%,#6f9cff 100%);
+  --edisplay:'Playfair Display','Cormorant Garamond',Georgia,serif;
+}
+html[data-theme-elegant="on"],html[data-theme-elegant="on"] body{background:#000}
+html[data-theme-elegant="on"] body::before{background:#000}
+html[data-theme-elegant="on"] ::selection{background:#f080b8;color:#0a0e26}
+html[data-theme-elegant="on"] ::-webkit-scrollbar-thumb{background:rgba(240,128,184,.4)}
+html[data-theme-elegant="on"] section{position:relative;z-index:1}
+html[data-theme-elegant="on"] #glassbtn{display:none !important}
+/* titles in Playfair Display */
+html[data-theme-elegant="on"] :is(.section-title,.hero-title,.cta-title,.nav-name,.tl-title-t,.bc-title,.qn-title,.prob-title,.why-title,.feat-title,.step-title,.orb-name-full,.ct-b-title,.bq-text,.ub-quote,.ct-pull,.big-q,.stat-num,.tl-year){font-family:var(--edisplay) !important;letter-spacing:-.01em}
+html[data-theme-elegant="on"] .hero-title{background:linear-gradient(120deg,#f080b8 0%,#a58cf5 50%,#6f9cff 100%);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;color:transparent}
+html[data-theme-elegant="on"] .hero-title *{-webkit-text-fill-color:inherit}
+/* chrome */
+html[data-theme-elegant="on"] nav{background:rgba(0,0,0,.55);box-shadow:0 8px 30px rgba(0,0,0,.5),inset 0 -1px 0 rgba(255,255,255,.05)}
+html[data-theme-elegant="on"] :is(#mobile-menu,footer){background:rgba(0,0,0,.62)}
+html[data-theme-elegant="on"] .nav-link:hover{color:var(--text);background:rgba(240,128,184,.10)}
+html[data-theme-elegant="on"] #scroll-progress{background:linear-gradient(90deg,#8f6fe8,#f080b8,#6f9cff)}
+html[data-theme-elegant="on"] .theme-toggle-btn{background:var(--egrad) !important;color:#fff !important;border:0 !important}
+html[data-theme-elegant="on"] nav .theme-toggle-btn{width:34px;height:34px}
+html[data-theme-elegant="on"] :is(.nav-cta,.btn-primary){background:var(--egrad) !important;color:#fff !important;border-color:transparent !important;text-shadow:0 1px 2px rgba(10,14,38,.35);box-shadow:0 8px 28px rgba(150,120,240,.38),inset 0 1px 0 rgba(255,255,255,.3) !important}
+html[data-theme-elegant="on"] :is(.nav-cta,.btn-primary):hover{filter:brightness(1.08)}
+html[data-theme-elegant="on"] :is(#mobile-menu a.menu-cta,.skip-link){background:var(--egrad);color:#fff}
+html[data-theme-elegant="on"] .btn-v2{background:linear-gradient(#0a0e26,#0a0e26) padding-box,var(--egrad) border-box !important;border:1px solid rgba(240,128,184,.55) !important;box-shadow:0 6px 18px rgba(240,128,184,.25) !important}
+html[data-theme-elegant="on"] .btn-v2:hover{background:var(--egrad) border-box !important;color:var(--eink) !important;box-shadow:0 10px 28px rgba(240,128,184,.45) !important}
+html[data-theme-elegant="on"] .v2-new{background:var(--egrad) !important;color:#fff !important}
+html[data-theme-elegant="on"] .btn-v2:hover .v2-new{background:var(--eink) !important}
+/* cards and small parts: rose instead of ember */
+html[data-theme-elegant="on"] :is(.tl-tag,.feat-tag){border:1px solid rgba(240,128,184,.4)}
+html[data-theme-elegant="on"] :is(.why-icon,.feat-icon){background:rgba(240,128,184,.14);border:1px solid rgba(240,128,184,.35)}
+html[data-theme-elegant="on"] .bc-icon{background:rgba(240,128,184,.14)}
+html[data-theme-elegant="on"] .bohr-label{background:rgba(0,0,0,.6)}
+html[data-theme-elegant="on"] :is(.why-card,.feat-card,.prob-card,.quote-card,.bohr-card):hover{box-shadow:0 18px 50px rgba(0,0,0,.55),0 0 0 1px rgba(240,128,184,.18),inset 0 1px 0 rgba(255,255,255,.14)}
+html[data-theme-elegant="on"] .tl-line{background:linear-gradient(to bottom,var(--flame),var(--ember) 60%,rgba(240,128,184,.1))}
+html[data-theme-elegant="on"] .tl-dot{box-shadow:0 0 0 5px rgba(0,0,0,.95),0 0 14px rgba(240,128,184,.55)}
+html[data-theme-elegant="on"] #stats .stat-item::before{background:#f080b8}
+html[data-theme-elegant="on"] #stats .stat-item:hover{background:rgba(240,128,184,.06)}
+html[data-theme-elegant="on"] .hero-stage::before{background:radial-gradient(circle,rgba(111,156,255,.26),rgba(240,128,184,.08) 55%,transparent 72%)}
+html[data-theme-elegant="on"] .atom-diagram{background:radial-gradient(circle,rgba(111,156,255,.14),rgba(0,0,0,.6) 72%),#000}
+html[data-theme-elegant="on"] .eyebrow-dot{animation-name:ping-e;box-shadow:0 0 0 4px rgba(240,128,184,.2)}
+html[data-theme-elegant="on"] .nav-badge svg{animation-name:plasma-e !important}
+@keyframes ping-e{0%,100%{box-shadow:0 0 0 4px rgba(240,128,184,.2)}50%{box-shadow:0 0 0 9px rgba(240,128,184,0)}}
+@keyframes plasma-e{0%,100%{filter:drop-shadow(0 0 5px rgba(240,128,184,.7))}50%{filter:drop-shadow(0 0 12px rgba(111,156,255,.95))}}
+/* logo tile: every orange logo follows the theme (was only nav + footer, so the CTA logo stayed orange) */
+html[data-theme-elegant="on"] svg rect[fill="#ff5b14"]{fill:url(#eleg-grad)}
+/* the CTA block is already filled with the rose-blue gradient, so its logo tile takes the midnight ink to stay visible */
+html[data-theme-elegant="on"] #cta svg rect[fill="#ff5b14"]{fill:var(--eink)}
+html[data-theme-elegant="on"] svg stop[stop-color="#ffcc88"]{stop-color:#ffe3f1}
+html[data-theme-elegant="on"] svg stop[stop-color="#ff8833"]{stop-color:#f080b8}
+html[data-theme-elegant="on"] svg [fill="rgba(255,220,180,.95)"],html[data-theme-elegant="on"] svg [fill="rgba(255,210,160,.9)"]{fill:rgba(214,226,255,.95)}
+/* period tiles + legend: pink-to-blue ramp */
+html[data-theme-elegant="on"] .el-mini[data-p="1"]{border-top-color:#cfe0ff}
+html[data-theme-elegant="on"] .el-mini[data-p="5"]{border-top-color:#c46fe0}
+html[data-theme-elegant="on"] .el-mini[data-p="7"]{border-top-color:#5f7fe0}
+html[data-theme-elegant="on"] .period-legend .pl-item:nth-child(1) .pl-dot{background:#cfe0ff !important}
+html[data-theme-elegant="on"] .period-legend .pl-item:nth-child(5) .pl-dot{background:#c46fe0 !important}
+html[data-theme-elegant="on"] .period-legend .pl-item:nth-child(7) .pl-dot{background:#5f7fe0 !important}
+html[data-theme-elegant="on"] .orb-sym-big[style*="180,140,255"]{color:#7fa8ff !important}
+/* accent blocks: rose-to-blue fill with midnight ink (was ember with near-black ink) */
+html[data-theme-elegant="on"] :is(#cta,.uncertainty-box){background:var(--egrad);color:var(--eink)}
+html[data-theme-elegant="on"] .uncertainty-box{box-shadow:0 20px 60px rgba(111,156,255,.3),inset 0 1px 0 rgba(255,255,255,.4)}
+html[data-theme-elegant="on"] :is(.cta-title,.cta-sub,.ub-quote,.ub-quote em,.ub-formula){color:var(--eink)}
+html[data-theme-elegant="on"] .cta-title span{-webkit-text-fill-color:var(--eink);color:var(--eink)}
+html[data-theme-elegant="on"] :is(.ub-attr,.ub-attr span,.ub-formula-label){color:rgba(10,14,38,.78)}
+html[data-theme-elegant="on"] #cta .btn-primary{background:var(--eink) !important;color:#f7a8cb !important;border-color:var(--eink) !important;text-shadow:none;box-shadow:none !important}
+html[data-theme-elegant="on"] #cta .btn-primary:hover{background:#141a40 !important}
+html[data-theme-elegant="on"] #cta .btn-secondary{color:var(--eink);border:1px solid rgba(10,14,38,.55)}
+html[data-theme-elegant="on"] #cta .btn-secondary:hover{background:var(--eink);color:#f7a8cb}
+html[data-theme-elegant="on"] .qa-c-overlay .qa-c-dialog{background:rgba(0,0,0,.82)}
+/* contribution / wallet card + update toast: rose-blue instead of ember orange */
+html[data-theme-elegant="on"] .qa-c,html[data-theme-elegant="on"] .qa-c-overlay{
+  --c-accent:#f080b8;--c-accent2:#6f9cff;--c-card:rgba(240,128,184,.07);--c-line:rgba(240,128,184,.32);
+  --c-surface:rgba(0,0,0,.92);--c-btn-ink:#fff;--c-btn-bg:linear-gradient(135deg,#f080b8 0%,#6f9cff 100%);
+  --c-body:var(--e-body,var(--ebody,"Inter",system-ui,sans-serif));--c-display:var(--edisplay,var(--display,"Playfair Display",Georgia,serif))}
+html[data-theme-elegant="on"] .qa-c-chip.solid{background:var(--egrad,linear-gradient(135deg,#f080b8,#6f9cff));border-color:transparent;color:#fff}
+html[data-theme-elegant="on"] .qa-c-btn.primary{text-shadow:0 1px 2px rgba(10,14,38,.35)}
+html[data-theme-elegant="on"] #qa-upd.d button{background:linear-gradient(135deg,#f080b8,#6f9cff)}
+html[data-theme-elegant="on"] #qa-upd.d .t::before{background:#f080b8}
+html[data-theme-elegant="on"] .big-quote-section.is-red .bq-text em{color:var(--eink)}
+@media (prefers-reduced-motion:reduce){html[data-theme-elegant="on"] .eyebrow-dot,html[data-theme-elegant="on"] .nav-badge svg{animation:none !important}}
+</style>
+<style id="elegant-rose-fix">
+/* Elegant ON (dark): the rose is the "tapped" button. Beats the generic pressed-state rules that painted it
+   black with a white fill, which erased the petal outlines and left a blob. */
+html[data-theme-elegant="on"]:not(#qa-r1):not(#qa-r2):not(#qa-r3):not(#qa-r4):not(#qa-r5):not(#qa-r6):not(#qa-r7):not(#qa-r8):not(#qa-r9):not(#qa-r10) #elegantbtn,
+html[data-theme-elegant="on"]:not(#qa-r1):not(#qa-r2):not(#qa-r3):not(#qa-r4):not(#qa-r5):not(#qa-r6):not(#qa-r7):not(#qa-r8):not(#qa-r9):not(#qa-r10) #elegantbtn:hover,
+html[data-theme-elegant="on"]:not(#qa-r1):not(#qa-r2):not(#qa-r3):not(#qa-r4):not(#qa-r5):not(#qa-r6):not(#qa-r7):not(#qa-r8):not(#qa-r9):not(#qa-r10) #elegantbtn[aria-pressed="true"]{
+  background:linear-gradient(135deg,#f080b8 0%,#6f9cff 100%) !important;
+  color:#fff !important;
+  border:1px solid transparent !important;
+  box-shadow:inset 0 0 0 2px rgba(255,255,255,.92),0 0 14px rgba(240,128,184,.7),0 0 4px rgba(111,156,255,.6) !important;
+  filter:none !important;
+}
+html[data-theme-elegant="on"]:not(#qa-r1):not(#qa-r2):not(#qa-r3):not(#qa-r4):not(#qa-r5):not(#qa-r6):not(#qa-r7):not(#qa-r8):not(#qa-r9):not(#qa-r10) #elegantbtn:hover{filter:brightness(1.08) !important}
+html[data-theme-elegant="on"]:not(#qa-r1):not(#qa-r2):not(#qa-r3):not(#qa-r4):not(#qa-r5):not(#qa-r6):not(#qa-r7):not(#qa-r8):not(#qa-r9):not(#qa-r10) #elegantbtn svg{opacity:1 !important;filter:drop-shadow(0 0 1px rgba(80,20,70,.55)) !important}
+html[data-theme-elegant="on"]:not(#qa-r1):not(#qa-r2):not(#qa-r3):not(#qa-r4):not(#qa-r5):not(#qa-r6):not(#qa-r7):not(#qa-r8):not(#qa-r9):not(#qa-r10) #elegantbtn svg rect{fill:#fff !important}
+html[data-theme-elegant="on"]:not(#qa-r1):not(#qa-r2):not(#qa-r3):not(#qa-r4):not(#qa-r5):not(#qa-r6):not(#qa-r7):not(#qa-r8):not(#qa-r9):not(#qa-r10) #elegantbtn svg mask g{fill:#fff !important;stroke:#000 !important}
+html[data-theme-elegant="on"]:not(#qa-r1):not(#qa-r2):not(#qa-r3):not(#qa-r4):not(#qa-r5):not(#qa-r6):not(#qa-r7):not(#qa-r8):not(#qa-r9):not(#qa-r10) #elegantbtn svg mask :is(g,path){fill:#fff !important;stroke:#000 !important;stroke-opacity:1 !important;fill-opacity:1 !important}
+html[data-theme-elegant="on"]:not(#qa-r1):not(#qa-r2):not(#qa-r3):not(#qa-r4):not(#qa-r5):not(#qa-r6):not(#qa-r7):not(#qa-r8):not(#qa-r9):not(#qa-r10) #elegantbtn svg rect{fill:#fff !important;stroke:none !important}
+</style>
+<style id="elegant-lang-tapped">
+/* Elegant ON: language button looks tapped (gradient + white ring + glow) while its menu is open or pressed */
+html[data-theme-elegant="on"]:not(#qa-l1):not(#qa-l2):not(#qa-l3):not(#qa-l4):not(#qa-l5) .qa-langbtn:is([aria-expanded="true"],:active),
+html[data-theme-elegant="on"]:not(#qa-l1):not(#qa-l2):not(#qa-l3):not(#qa-l4):not(#qa-l5) .qa-lang:is([aria-expanded="true"],:active){
+  background:linear-gradient(135deg,#f080b8 0%,#6f9cff 100%) !important;color:#fff !important;border-color:transparent !important;
+  box-shadow:inset 0 0 0 2px rgba(255,255,255,.92),0 0 14px rgba(240,128,184,.7),0 0 4px rgba(111,156,255,.55) !important;
+  outline:none !important;background-image:linear-gradient(135deg,#f080b8 0%,#6f9cff 100%) !important;}
+html[data-theme-elegant="on"]:not(#qa-l1):not(#qa-l2):not(#qa-l3):not(#qa-l4):not(#qa-l5) .qa-langbtn:is([aria-expanded="true"]) svg,
+html[data-theme-elegant="on"]:not(#qa-l1):not(#qa-l2):not(#qa-l3):not(#qa-l4):not(#qa-l5) .qa-lang:is([aria-expanded="true"]) svg{color:#fff !important;stroke:#fff !important}
+</style>
+<style id="elegant-gallery-dark-css">.qa-gal figure.qa-gal-eleg{display:none}html[data-theme-elegant="on"] .qa-gal figure.qa-gal-eleg{display:flex}</style>
+<style id="qa-logo-theme">
+/* Tapping Elegant: no orange flash on the button ring. Colour/border changes apply instantly (no .15s fade through orange); only the soft pink ring fades in. */
+html[data-theme-elegant="on"] :is(.theme-toggle-btn,.nav-hamburger,.qa-lang,.qa-langbtn,#elegantbtn){transition:box-shadow .15s ease,transform .15s ease !important;border-color:transparent !important}
+/* Physicist AI badge: same per-theme look as the simulator's Physicist AI orb
+   Glass = glowing gradient + halo | Flat = solid colour, no glow | Luxury = luxury button gradient | Elegant = pink-to-blue */
+.qa-ai-badge{background:linear-gradient(135deg,var(--ember,#ff5b14) 0%,#ff7a1a 100%);box-shadow:0 0 0 7px rgba(255,91,20,.10),0 10px 30px rgba(255,91,20,.40)}
+html[data-glass="off"] .qa-ai-badge{background:var(--ember,#ff5b14);box-shadow:none}
+html[data-lux="on"]:not(#lx-a):not(#lx-b) .qa-ai-badge{background:var(--lx-btn,linear-gradient(180deg,#ff7d33 0%,#ff5e14 100%));box-shadow:var(--lx-glow,0 0 0 1px rgba(255,106,26,.35),0 6px 22px rgba(255,106,26,.32))}
+html[data-theme-elegant="on"] .qa-ai-badge{background:linear-gradient(135deg,#f080b8 0%,#6f9cff 100%);box-shadow:0 0 0 7px rgba(240,128,184,.10),0 10px 30px rgba(240,128,184,.40)}
+html[data-theme-elegant="on"][data-glass="off"] .qa-ai-badge{background:#f080b8;box-shadow:none}
+/* Every Physicist AI logo (nav, call-to-action, footer) follows the active theme, like the simulator's top-bar logo.
+   Flat and Luxury: no glow, no animation. */
+html[data-glass="off"] svg[viewBox="0 0 90 90"],
+html[data-lux="on"]:not(#lx-a):not(#lx-b) svg[viewBox="0 0 90 90"]{animation:none !important;filter:none !important}
+html[data-lux="on"]:not(#lx-a):not(#lx-b) .nav-badge,
+html[data-lux="on"]:not(#lx-a):not(#lx-b) .nav-badge svg{width:30px !important;height:30px !important}
+/* Elegant: footer and CTA logos use the pink-to-blue glow instead of the orange one */
+html[data-theme-elegant="on"] svg[viewBox="0 0 90 90"][style*="plasma-outer-glow"]{animation-name:plasma-e !important}
+@media (prefers-reduced-motion:reduce){html[data-theme-elegant="on"] svg[viewBox="0 0 90 90"]{animation:none !important}}
+</style>
+<style id="qa-i18n-fit">
+/* longer words in other languages: the hero, headings and menu bar must fit a phone */
+@media (max-width:640px){
+html:not([lang="en"]):not(#u1):not(#u2) .hero-title{font-size:clamp(38px,14.6vw,64px) !important;overflow-wrap:break-word}
+html:not(#u1):not(#u2) .hero-copy{min-width:0 !important;max-width:100% !important}
+html:not(#u1):not(#u2) .hero-eyebrow{white-space:normal !important;max-width:100%;line-height:1.45}
+html:not(#u1):not(#u2) :is(.section-title,h2,h3,.feat-title,.step-title,.orb-type,.tl-title){min-width:0;max-width:100%;overflow-wrap:break-word;hyphens:auto;-webkit-hyphens:auto}
+html:not([lang="en"]):not(#u1):not(#u2) .section-title{font-size:clamp(28px,8.8vw,46px) !important}
+html:not(#u1):not(#u2) :is(.btn-primary,.btn-secondary){white-space:normal !important;text-align:center;max-width:100%}
+}
+</style>
+<style id="qa-ui">
+/* landing page: spacing, overlap and clipping only */
+html:not(#z1):not(#z2):not(#z3):not(#z4):not(#z5):not(#z6):not(#z7):not(#z8):not(#z9):not(#z10):not(#z11):not(#z12) #mobile-menu:not(.open){border-width:0 !important;box-shadow:none !important;visibility:hidden}
+html:not(#z1):not(#z2):not(#z3):not(#z4):not(#z5):not(#z6):not(#z7):not(#z8):not(#z9):not(#z10):not(#z11):not(#z12) [id]{scroll-margin-top:92px}
+html:not(#z1):not(#z2):not(#z3):not(#z4):not(#z5):not(#z6):not(#z7):not(#z8):not(#z9):not(#z10):not(#z11):not(#z12)[data-theme-elegant="on"][data-lux-tone="dark"]:not([data-lux="on"]) #nav-hamburger[aria-expanded="false"]{background:linear-gradient(135deg,#f080b8,#6f9cff) !important;color:#fff !important;border-color:rgba(255,255,255,.28) !important}
+html:not(#z1):not(#z2):not(#z3):not(#z4):not(#z5):not(#z6):not(#z7):not(#z8):not(#z9):not(#z10):not(#z11):not(#z12)[data-theme-elegant="on"][data-lux-tone="dark"]:not([data-lux="on"]) #nav-hamburger[aria-expanded="false"] :is(svg,svg *){stroke:#fff !important;color:#fff !important}
+html:not(#z1):not(#z2):not(#z3):not(#z4):not(#z5):not(#z6):not(#z7):not(#z8):not(#z9):not(#z10):not(#z11):not(#z12)[data-theme-elegant="on"][data-lux-tone="dark"]:not([data-lux="on"]) #nav-hamburger[aria-expanded="false"] span{background:#fff !important}
+html:not(#z1):not(#z2):not(#z3):not(#z4):not(#z5):not(#z6):not(#z7):not(#z8):not(#z9):not(#z10):not(#z11):not(#z12) .nav-links .z-over{display:none !important}
+html:not(#z1):not(#z2):not(#z3):not(#z4):not(#z5):not(#z6):not(#z7):not(#z8):not(#z9):not(#z10):not(#z11):not(#z12) nav :is(.nav-link,.nav-cta){white-space:nowrap}
+@media (max-width:340px){html:not(#z1):not(#z2):not(#z3):not(#z4):not(#z5):not(#z6):not(#z7):not(#z8):not(#z9):not(#z10):not(#z11):not(#z12) .nav-actions{gap:3px !important} html:not(#z1):not(#z2):not(#z3):not(#z4):not(#z5):not(#z6):not(#z7):not(#z8):not(#z9):not(#z10):not(#z11):not(#z12) .nav-actions :is(.theme-toggle-btn,.nav-hamburger){width:34px !important;height:34px !important;min-width:0 !important}}
+html:not(#z1):not(#z2):not(#z3):not(#z4):not(#z5):not(#z6):not(#z7):not(#z8):not(#z9):not(#z10):not(#z11):not(#z12) nav.z-more #nav-hamburger{display:inline-flex !important;align-items:center;justify-content:center;flex:none}
+html:not(#z1):not(#z2):not(#z3):not(#z4):not(#z5):not(#z6):not(#z7):not(#z8):not(#z9):not(#z10):not(#z11):not(#z12)[data-lux="on"] .qa-menu-list{padding-top:4px !important}
+/* laptop widths: the same menu as a compact list under the menu button */
+html:not(#z1):not(#z2):not(#z3):not(#z4):not(#z5):not(#z6):not(#z7):not(#z8):not(#z9):not(#z10):not(#z11):not(#z12) #mobile-menu.z-desk{display:none;position:fixed !important;top:76px !important;left:auto !important;right:max(20px,calc(50vw - 620px)) !important;width:300px !important;margin:0 !important;z-index:199;flex-direction:column;box-sizing:border-box;padding:8px 20px 16px !important;max-height:calc(100dvh - 96px) !important;overflow-y:auto;overscroll-behavior:contain;background:rgba(14,9,7,.97) !important;border:1px solid var(--line) !important;border-radius:14px !important;box-shadow:0 24px 60px rgba(0,0,0,.55) !important}
+html:not(#z1):not(#z2):not(#z3):not(#z4):not(#z5):not(#z6):not(#z7):not(#z8):not(#z9):not(#z10):not(#z11):not(#z12) #mobile-menu.z-desk.open{display:flex !important}
+html:not(#z1):not(#z2):not(#z3):not(#z4):not(#z5):not(#z6):not(#z7):not(#z8):not(#z9):not(#z10):not(#z11):not(#z12) #mobile-menu.z-desk a{display:flex;align-items:center;min-height:46px;padding:0 2px;font-family:var(--display);font-weight:600;font-size:.95rem;color:var(--text);text-decoration:none;border-bottom:1px solid var(--line)}
+html:not(#z1):not(#z2):not(#z3):not(#z4):not(#z5):not(#z6):not(#z7):not(#z8):not(#z9):not(#z10):not(#z11):not(#z12) #mobile-menu.z-desk a:hover{color:var(--ember-hi)}
+html:not(#z1):not(#z2):not(#z3):not(#z4):not(#z5):not(#z6):not(#z7):not(#z8):not(#z9):not(#z10):not(#z11):not(#z12) #mobile-menu.z-desk a.menu-cta{margin-top:14px;justify-content:center;background:var(--ember);color:#0b0503;border:0;border-radius:var(--r)}
+</style>
 </head>
 <body>
 <a data-i18n="landing.skip_link.skip_to_content" href="#main" class="skip-link">Skip to content</a>
@@ -31594,7 +31930,7 @@ html[data-lux="on"] .qa-ai-badge{background:linear-gradient(135deg,#ff9f0a,#ff6a
     
       <div class="why-card"><div class="why-icon"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m12 3 9 5-9 5-9-5z"/><path d="m3 13 9 5 9-5" opacity=".7"/></svg></div><div data-i18n="landing.x.nucleus-explorer.c1t" class="why-title">Hyper Mode</div><div data-i18n="landing.x.nucleus-explorer.c1b" class="why-body">A denser, more detailed rendering of the whole nucleus, with the quark and gluon structure shown for every nucleon.</div></div>
       <div class="why-card"><div class="why-icon"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><ellipse cx="12" cy="12" rx="9" ry="3.800"/><ellipse cx="12" cy="12" rx="9" ry="3.800" transform="rotate(60 12 12)"/><ellipse cx="12" cy="12" rx="9" ry="3.800" transform="rotate(120 12 12)"/><circle cx="12" cy="12" r="1.500" fill="currentColor"/></svg></div><div data-i18n="landing.x.nucleus-explorer.c2t" class="why-title">Atom View Link</div><div data-i18n="landing.x.nucleus-explorer.c2b" class="why-body">Jump straight back from the nucleus to the same element's electron cloud in the simulator, without losing your place.</div></div>
-      <div class="why-card"><div class="why-icon"><svg width="22" height="22" color="#fff" aria-hidden="true" focusable="false" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg"> <circle cx="8" cy="8" r="2.1" fill="currentColor"/> <circle cx="5.4" cy="6.2" r="1.15" fill="currentColor"/> <ellipse cx="8" cy="8" rx="6.6" ry="2.6" stroke="currentColor" stroke-width="1.1" fill="none"/> <ellipse cx="8" cy="8" rx="6.6" ry="2.6" stroke="currentColor" stroke-width="1.1" fill="none" transform="rotate(60 8 8)"/> <ellipse cx="8" cy="8" rx="6.6" ry="2.6" stroke="currentColor" stroke-width="1.1" fill="none" transform="rotate(-60 8 8)"/> </svg></div><div data-i18n="landing.x.nucleus-explorer.c3t" class="why-title">Macro to Quark Scale</div><div data-i18n="landing.x.nucleus-explorer.c3b" class="why-body">A continuous zoom from MACRO (the whole nucleus) down to every proton and neutron's quarks, with gluon flux tubes rippling between them.</div></div>
+      <div class="why-card"><div class="why-icon"><svg width="22" height="22" aria-hidden="true" focusable="false" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg"> <circle cx="8" cy="8" r="2.1" fill="currentColor"/> <circle cx="5.4" cy="6.2" r="1.15" fill="currentColor"/> <ellipse cx="8" cy="8" rx="6.6" ry="2.6" stroke="currentColor" stroke-width="1.1" fill="none"/> <ellipse cx="8" cy="8" rx="6.6" ry="2.6" stroke="currentColor" stroke-width="1.1" fill="none" transform="rotate(60 8 8)"/> <ellipse cx="8" cy="8" rx="6.6" ry="2.6" stroke="currentColor" stroke-width="1.1" fill="none" transform="rotate(-60 8 8)"/> </svg></div><div data-i18n="landing.x.nucleus-explorer.c3t" class="why-title">Macro to Quark Scale</div><div data-i18n="landing.x.nucleus-explorer.c3b" class="why-body">A continuous zoom from MACRO (the whole nucleus) down to every proton and neutron's quarks, with gluon flux tubes rippling between them.</div></div>
     </div>
   </div></div>
 </section>
@@ -32646,165 +32982,6 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
   sync();
 })();
 </script>
-<style id="golden-system">
-/* ════════════════════════════════════════════════════════════════
-   GOLDEN SYSTEM · landing (index_dark / index_light)
-   Spacing = Fibonacci (φ in whole px) · Type = √φ steps from 16px
-   Layout splits = 61.8 / 38.2 · loaded last so it wins the cascade
-   ════════════════════════════════════════════════════════════════ */
-:root{
-  --phi:1.618;
-  --g1:3px;--g2:5px;--g3:8px;--g4:13px;--g5:21px;--g6:34px;--g7:55px;--g8:89px;--g9:144px;
-  --t-xs:.786rem;   /* 12.6 */
-  --t-sm:.887rem;   /* 14.2 */
-  --t-md:1rem;      /* 16   */
-  --t-lg:1.272rem;  /* 20.4 */
-  --t-xl:1.618rem;  /* 25.9 */
-  --t-2xl:2.058rem; /* 32.9 */
-  --t-3xl:2.618rem; /* 41.9 */
-  --t-4xl:3.33rem;  /* 53.3 */
-  --t-5xl:4.236rem; /* 67.8 */
-  --r-sm:5px;--r-md:8px;--r-lg:13px;--r-xl:21px;
-  --wrap:1320px;--gutter:55px;--nav-h:65px;
-  --lh-body:1.618;--lh-tight:1.05;
-}
-@media(max-width:1100px){:root{--gutter:34px}}
-@media(max-width:600px){:root{--gutter:21px}}
-
-/* ── one shared content edge: nav, hero, sections, footer all line up ── */
-html nav{padding-inline:max(var(--gutter),calc((100% - var(--wrap))/2 + var(--gutter)))}
-html .section-inner,html .stats-inner,html .footer-inner,
-html .cta-inner,html .big-quote-inner{
-  max-width:var(--wrap);margin-inline:auto;padding-inline:var(--gutter)}
-html .section-inner{padding-block:var(--g8)}
-html #contribute .section-inner{padding-top:var(--g8)}
-html .cta-inner{padding-block:var(--g9)}
-html .big-quote-inner{padding-block:var(--g8)}
-html .footer-inner{padding-block:var(--g6);gap:var(--g5)}
-section[id]{scroll-margin-top:calc(var(--nav-h) + var(--g5))}
-
-/* ── nav ── */
-html .nav-logo{gap:var(--g4)}
-html .nav-links{gap:0}
-html .nav-link{padding:var(--g3);border-radius:var(--r-md)}
-html .nav-actions{gap:var(--g3)}
-html .nav-cta{padding:var(--g3) var(--g4);border-radius:var(--r-md)}
-html nav{gap:var(--g5)}
-
-/* ── hero: the stray #main anchor was taking grid cell 1 and pushing the
-      orbital below the fold. Pull it out of flow, then split 61.8 / 38.2 ── */
-html #hero>#main{position:absolute;width:0;height:0}
-html #hero{max-width:var(--wrap);padding:calc(var(--nav-h) + var(--g7)) var(--gutter) var(--g7);
-  grid-template-columns:minmax(0,1.618fr) minmax(0,1fr);gap:var(--g6) var(--g7);align-items:center}
-html .hero-copy{grid-column:1;grid-row:1}
-html .hero-visual{grid-column:2;grid-row:1;gap:var(--g4)}
-html .hero-stage{max-height:min(calc(100svh - var(--nav-h) - var(--g8)),620px)}
-html .hero-eyebrow{margin-bottom:var(--g5);font-size:var(--t-sm)}
-html .hero-title{font-size:clamp(4.236rem,9.4vw,8.97rem);margin-bottom:0}
-html .hero-sub{font-size:var(--t-lg);line-height:var(--lh-body);max-width:32em;margin:var(--g6) 0 var(--g7)}
-html .hero-actions{gap:var(--g4)}
-html .hero-actions>a{min-height:55px;padding:0 var(--g6);align-items:center;border-radius:var(--r-md)}
-html .hero-visual figcaption{font-size:var(--t-sm);line-height:var(--lh-body);max-width:42ch}
-
-/* ── stats strip ── */
-html .stat-item{padding:var(--g6) var(--g4)}
-html .stat-num{font-size:clamp(var(--t-2xl),4vw,var(--t-3xl))}
-html #stats .stat-label{margin-top:var(--g3);font-size:var(--t-sm)}
-
-/* ── sticky-rail sections: rail 38.2 / content 61.8 ── */
-html .section-inner.split{grid-template-columns:minmax(0,1fr) minmax(0,1.618fr);gap:var(--g6) var(--g7)}
-html .sec-head{top:calc(var(--nav-h) + var(--g6))}
-html .section-eyebrow{font-size:var(--t-sm);gap:var(--g4);margin-bottom:var(--g4)}
-html .section-eyebrow::before{width:var(--g5)}
-html .section-title{font-size:clamp(var(--t-3xl),4.4vw,var(--t-5xl));margin-bottom:var(--g5)}
-html .section-inner.split .section-title{font-size:clamp(var(--t-2xl),3.3vw,var(--t-4xl))}
-html #contribute .section-title{font-size:clamp(var(--t-3xl),5.2vw,var(--t-5xl))}
-html .section-body{font-size:var(--t-md);line-height:var(--lh-body)}
-html .prose-p,html .bc-body,html .qn-body,html .prob-body,html .why-body,html .feat-body,
-html .step-body,html .tl-body,html .orb-desc-text,html .ct-b-body,html .fact-desc,html .quo{
-  font-size:var(--t-md);line-height:var(--lh-body)}
-html .prose-p+.prose-p{margin-top:var(--g5)}
-
-/* ── card grids: one gap ── */
-html .why-grid,html .features-grid,html .problems-grid,html .quotes-grid,
-html .compare-grid{gap:var(--g5)}
-html .bohr-layout,html .two-col{gap:var(--g6)}
-html .ct-layout{gap:var(--g7);margin-top:var(--g7)}
-html .orb-deep-grid{gap:var(--g5)}
-html .fact-strip{gap:var(--g5);margin-top:var(--g7);border-top:0}
-
-/* ── cards: one radius, one padding, bottom-aligned tags ── */
-html .feat-card,html .why-card,html .prob-card,html .quote-card,html .step,
-html .fact-cell,html .bohr-card,html .tl-content,html .ct-b-item{
-  padding:var(--g6);border-radius:var(--r-lg)}
-html .bohr-card,html .ct-b-item{padding:var(--g5) var(--g6)}
-html .feat-card,html .why-card,html .prob-card,html .quote-card{display:flex;flex-direction:column;gap:0}
-html .feat-tag,html .prob-solved{margin-top:auto}
-html .feat-body+.feat-tag,html .prob-body+.prob-solved{margin-top:auto}
-html .feat-card>.feat-body,html .prob-card>.prob-body{margin-bottom:var(--g5)}
-html .feat-icon,html .why-icon{width:42px;height:42px;border-radius:var(--r-md);margin-bottom:var(--g5)}
-html .bc-icon{border-radius:var(--r-sm)}
-html .feat-title,html .why-title,html .prob-title,html .bc-title,html .tl-title-t,html .step-title{
-  font-size:var(--t-lg);line-height:1.272;margin-bottom:var(--g3)}
-html .feat-tag,html .tl-tag{font-size:var(--t-xs);padding:var(--g1) var(--g4);margin-top:var(--g4)}
-html .orb-deep-card,html .compare-col,html .hero-stage,html .atom-diagram+*{border-radius:var(--r-lg)}
-html .orb-head,html .orb-body-section{padding:var(--g5) var(--g6)}
-html .orb-head{gap:var(--g5)}
-html .orb-props{gap:var(--g3)}
-html .orb-prop{padding:var(--g3) var(--g4);border-radius:var(--r-md)}
-html .compare-head{padding:var(--g6) var(--g6) var(--g5)}
-html .compare-row{padding:var(--g4) var(--g6)}
-
-/* timeline: dot column + 34px gutter, cards spaced by 21 */
-html .tl-item{column-gap:var(--g6)}
-html .tl-content{margin-bottom:var(--g5)}
-html .tl-dot-wrap{padding-top:var(--g6)}
-
-/* steps (a real sequence): number column = 55 */
-html .step{grid-template-columns:var(--g7) minmax(0,1fr);column-gap:var(--g5)}
-html .steps{gap:var(--g5)}
-html .step-num{font-size:var(--t-4xl)}
-
-/* element mini-grid */
-html .el-mini-grid{gap:var(--g2)}
-
-/* CTA + quote bands share the content edge, text keeps a readable measure */
-html .bq-text{max-width:22ch}
-html .cta-title{max-width:12ch}
-html .cta-sub{font-size:var(--t-lg);line-height:var(--lh-body);margin-bottom:var(--g6)}
-
-/* buttons anywhere on the page */
-html .btn-primary,html .btn-secondary{border-radius:var(--r-md);gap:var(--g3)}
-
-/* ── tablet ── */
-@media(max-width:1100px){
-  html #hero{grid-template-columns:1fr;padding-top:calc(var(--nav-h) + var(--g6))}
-  html .hero-copy,html .hero-visual{grid-column:1;grid-row:auto}
-  html .hero-stage{max-width:min(100%,560px);max-height:none}
-  html .section-inner.split{grid-template-columns:1fr;gap:var(--g6)}
-  html .sec-head{position:static}
-  html .section-inner{padding-block:var(--g7)}
-}
-/* ── phone ── */
-@media(max-width:600px){
-  html .hero-title{font-size:clamp(3.33rem,19vw,5.38rem)}
-  html .hero-sub{font-size:var(--t-md);margin:var(--g5) 0 var(--g6)}
-  html .hero-actions{gap:var(--g4)}
-  html .hero-actions>a{min-height:55px;width:100%;justify-content:center}
-  html .feat-card,html .why-card,html .prob-card,html .quote-card,html .step,
-  html .fact-cell,html .tl-content{padding:var(--g5)}
-  html .bohr-card,html .ct-b-item{padding:var(--g5)}
-  html .orb-head,html .orb-body-section,html .compare-head{padding:var(--g5)}
-  html .compare-row{padding:var(--g4) var(--g5)}
-  html .tl-item{column-gap:var(--g4)}
-  html .tl-dot-wrap{padding-top:var(--g5)}
-  html .step{grid-template-columns:var(--g6) minmax(0,1fr);column-gap:var(--g4)}
-  html .step-num{font-size:var(--t-2xl)}
-  html .cta-inner{padding-block:var(--g8)}
-}
-html .feat-tag,html .tl-tag,html .prob-solved,html .feat-icon,html .why-icon{align-self:flex-start}
-
-</style>
 <script id="qa-auto-update">
 /* AUTO-UPDATE — the installed app (and any open tab) picks up a new upload to GitHub Pages by itself.
    How it knows: GitHub stamps every file with a Last-Modified date. While online, this asks the server (a tiny
@@ -33282,128 +33459,6 @@ document.addEventListener('click',function(e){
   if(d.getAttribute('data-theme-elegant')==='on'){var eb=document.getElementById('elegantbtn');if(eb)eb.click();}
 },true);
 </script>
-<style id="elegant-theme-dark">
-/* ELEGANT THEME · landing (dark). Midnight navy with soft rose and periwinkle; loaded last. */
-#elegant-waves{display:none}
-html[data-theme-elegant="on"] #elegant-waves{display:block;position:fixed;inset:0;width:100%;height:100%;z-index:0;pointer-events:none;opacity:.5}
-html[data-theme-elegant="on"]{
-  color-scheme:dark;
-  --ink:#000;--surface:#070708;--surface-2:#0e0e10;--oxblood:#0a0a0c;
-  --text:#f3f5ff;--muted:#b6bfdc;--faint:#8791b8;
-  --line:rgba(255,255,255,.13);--line-strong:rgba(255,255,255,.28);
-  --ember:#f080b8;--ember-hi:#f7a8cb;--flame:#8f6fe8;--amber:#7fa8ff;
-  --cx-40:rgba(240,128,184,.45);--cx-20:rgba(240,128,184,.25);--cx-10:rgba(240,128,184,.14);--cx-06:rgba(240,128,184,.08);
-  --glass:rgba(255,255,255,.04);--glass-hi:rgba(255,255,255,.08);--glass-border:rgba(255,255,255,.14);--glass-border-hi:rgba(240,128,184,.45);
-  --eink:#0a0e26;--egrad:linear-gradient(135deg,#f080b8 0%,#6f9cff 100%);
-  --edisplay:'Playfair Display','Cormorant Garamond',Georgia,serif;
-}
-html[data-theme-elegant="on"],html[data-theme-elegant="on"] body{background:#000}
-html[data-theme-elegant="on"] body::before{background:#000}
-html[data-theme-elegant="on"] ::selection{background:#f080b8;color:#0a0e26}
-html[data-theme-elegant="on"] ::-webkit-scrollbar-thumb{background:rgba(240,128,184,.4)}
-html[data-theme-elegant="on"] section{position:relative;z-index:1}
-html[data-theme-elegant="on"] #glassbtn{display:none !important}
-/* titles in Playfair Display */
-html[data-theme-elegant="on"] :is(.section-title,.hero-title,.cta-title,.nav-name,.tl-title-t,.bc-title,.qn-title,.prob-title,.why-title,.feat-title,.step-title,.orb-name-full,.ct-b-title,.bq-text,.ub-quote,.ct-pull,.big-q,.stat-num,.tl-year){font-family:var(--edisplay) !important;letter-spacing:-.01em}
-html[data-theme-elegant="on"] .hero-title{background:linear-gradient(120deg,#f080b8 0%,#a58cf5 50%,#6f9cff 100%);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;color:transparent}
-html[data-theme-elegant="on"] .hero-title *{-webkit-text-fill-color:inherit}
-/* chrome */
-html[data-theme-elegant="on"] nav{background:rgba(0,0,0,.55);box-shadow:0 8px 30px rgba(0,0,0,.5),inset 0 -1px 0 rgba(255,255,255,.05)}
-html[data-theme-elegant="on"] :is(#mobile-menu,footer){background:rgba(0,0,0,.62)}
-html[data-theme-elegant="on"] .nav-link:hover{color:var(--text);background:rgba(240,128,184,.10)}
-html[data-theme-elegant="on"] #scroll-progress{background:linear-gradient(90deg,#8f6fe8,#f080b8,#6f9cff)}
-html[data-theme-elegant="on"] .theme-toggle-btn{background:var(--egrad) !important;color:#fff !important;border:0 !important}
-html[data-theme-elegant="on"] nav .theme-toggle-btn{width:34px;height:34px}
-html[data-theme-elegant="on"] :is(.nav-cta,.btn-primary){background:var(--egrad) !important;color:#fff !important;border-color:transparent !important;text-shadow:0 1px 2px rgba(10,14,38,.35);box-shadow:0 8px 28px rgba(150,120,240,.38),inset 0 1px 0 rgba(255,255,255,.3) !important}
-html[data-theme-elegant="on"] :is(.nav-cta,.btn-primary):hover{filter:brightness(1.08)}
-html[data-theme-elegant="on"] :is(#mobile-menu a.menu-cta,.skip-link){background:var(--egrad);color:#fff}
-html[data-theme-elegant="on"] .btn-v2{background:linear-gradient(#0a0e26,#0a0e26) padding-box,var(--egrad) border-box !important;border:1px solid rgba(240,128,184,.55) !important;box-shadow:0 6px 18px rgba(240,128,184,.25) !important}
-html[data-theme-elegant="on"] .btn-v2:hover{background:var(--egrad) border-box !important;color:var(--eink) !important;box-shadow:0 10px 28px rgba(240,128,184,.45) !important}
-html[data-theme-elegant="on"] .v2-new{background:var(--egrad) !important;color:#fff !important}
-html[data-theme-elegant="on"] .btn-v2:hover .v2-new{background:var(--eink) !important}
-/* cards and small parts: rose instead of ember */
-html[data-theme-elegant="on"] :is(.tl-tag,.feat-tag){border:1px solid rgba(240,128,184,.4)}
-html[data-theme-elegant="on"] :is(.why-icon,.feat-icon){background:rgba(240,128,184,.14);border:1px solid rgba(240,128,184,.35)}
-html[data-theme-elegant="on"] .bc-icon{background:rgba(240,128,184,.14)}
-html[data-theme-elegant="on"] .bohr-label{background:rgba(0,0,0,.6)}
-html[data-theme-elegant="on"] :is(.why-card,.feat-card,.prob-card,.quote-card,.bohr-card):hover{box-shadow:0 18px 50px rgba(0,0,0,.55),0 0 0 1px rgba(240,128,184,.18),inset 0 1px 0 rgba(255,255,255,.14)}
-html[data-theme-elegant="on"] .tl-line{background:linear-gradient(to bottom,var(--flame),var(--ember) 60%,rgba(240,128,184,.1))}
-html[data-theme-elegant="on"] .tl-dot{box-shadow:0 0 0 5px rgba(0,0,0,.95),0 0 14px rgba(240,128,184,.55)}
-html[data-theme-elegant="on"] #stats .stat-item::before{background:#f080b8}
-html[data-theme-elegant="on"] #stats .stat-item:hover{background:rgba(240,128,184,.06)}
-html[data-theme-elegant="on"] .hero-stage::before{background:radial-gradient(circle,rgba(111,156,255,.26),rgba(240,128,184,.08) 55%,transparent 72%)}
-html[data-theme-elegant="on"] .atom-diagram{background:radial-gradient(circle,rgba(111,156,255,.14),rgba(0,0,0,.6) 72%),#000}
-html[data-theme-elegant="on"] .eyebrow-dot{animation-name:ping-e;box-shadow:0 0 0 4px rgba(240,128,184,.2)}
-html[data-theme-elegant="on"] .nav-badge svg{animation-name:plasma-e !important}
-@keyframes ping-e{0%,100%{box-shadow:0 0 0 4px rgba(240,128,184,.2)}50%{box-shadow:0 0 0 9px rgba(240,128,184,0)}}
-@keyframes plasma-e{0%,100%{filter:drop-shadow(0 0 5px rgba(240,128,184,.7))}50%{filter:drop-shadow(0 0 12px rgba(111,156,255,.95))}}
-/* logo tile: every orange logo follows the theme (was only nav + footer, so the CTA logo stayed orange) */
-html[data-theme-elegant="on"] svg rect[fill="#ff5b14"]{fill:url(#eleg-grad)}
-/* the CTA block is already filled with the rose-blue gradient, so its logo tile takes the midnight ink to stay visible */
-html[data-theme-elegant="on"] #cta svg rect[fill="#ff5b14"]{fill:var(--eink)}
-html[data-theme-elegant="on"] svg stop[stop-color="#ffcc88"]{stop-color:#ffe3f1}
-html[data-theme-elegant="on"] svg stop[stop-color="#ff8833"]{stop-color:#f080b8}
-html[data-theme-elegant="on"] svg [fill="rgba(255,220,180,.95)"],html[data-theme-elegant="on"] svg [fill="rgba(255,210,160,.9)"]{fill:rgba(214,226,255,.95)}
-/* period tiles + legend: pink-to-blue ramp */
-html[data-theme-elegant="on"] .el-mini[data-p="1"]{border-top-color:#cfe0ff}
-html[data-theme-elegant="on"] .el-mini[data-p="5"]{border-top-color:#c46fe0}
-html[data-theme-elegant="on"] .el-mini[data-p="7"]{border-top-color:#5f7fe0}
-html[data-theme-elegant="on"] .period-legend .pl-item:nth-child(1) .pl-dot{background:#cfe0ff !important}
-html[data-theme-elegant="on"] .period-legend .pl-item:nth-child(5) .pl-dot{background:#c46fe0 !important}
-html[data-theme-elegant="on"] .period-legend .pl-item:nth-child(7) .pl-dot{background:#5f7fe0 !important}
-html[data-theme-elegant="on"] .orb-sym-big[style*="180,140,255"]{color:#7fa8ff !important}
-/* accent blocks: rose-to-blue fill with midnight ink (was ember with near-black ink) */
-html[data-theme-elegant="on"] :is(#cta,.uncertainty-box){background:var(--egrad);color:var(--eink)}
-html[data-theme-elegant="on"] .uncertainty-box{box-shadow:0 20px 60px rgba(111,156,255,.3),inset 0 1px 0 rgba(255,255,255,.4)}
-html[data-theme-elegant="on"] :is(.cta-title,.cta-sub,.ub-quote,.ub-quote em,.ub-formula){color:var(--eink)}
-html[data-theme-elegant="on"] .cta-title span{-webkit-text-fill-color:var(--eink);color:var(--eink)}
-html[data-theme-elegant="on"] :is(.ub-attr,.ub-attr span,.ub-formula-label){color:rgba(10,14,38,.78)}
-html[data-theme-elegant="on"] #cta .btn-primary{background:var(--eink) !important;color:#f7a8cb !important;border-color:var(--eink) !important;text-shadow:none;box-shadow:none !important}
-html[data-theme-elegant="on"] #cta .btn-primary:hover{background:#141a40 !important}
-html[data-theme-elegant="on"] #cta .btn-secondary{color:var(--eink);border:1px solid rgba(10,14,38,.55)}
-html[data-theme-elegant="on"] #cta .btn-secondary:hover{background:var(--eink);color:#f7a8cb}
-html[data-theme-elegant="on"] .qa-c-overlay .qa-c-dialog{background:rgba(0,0,0,.82)}
-/* contribution / wallet card + update toast: rose-blue instead of ember orange */
-html[data-theme-elegant="on"] .qa-c,html[data-theme-elegant="on"] .qa-c-overlay{
-  --c-accent:#f080b8;--c-accent2:#6f9cff;--c-card:rgba(240,128,184,.07);--c-line:rgba(240,128,184,.32);
-  --c-surface:rgba(0,0,0,.92);--c-btn-ink:#fff;--c-btn-bg:linear-gradient(135deg,#f080b8 0%,#6f9cff 100%);
-  --c-body:var(--e-body,var(--ebody,"Inter",system-ui,sans-serif));--c-display:var(--edisplay,var(--display,"Playfair Display",Georgia,serif))}
-html[data-theme-elegant="on"] .qa-c-chip.solid{background:var(--egrad,linear-gradient(135deg,#f080b8,#6f9cff));border-color:transparent;color:#fff}
-html[data-theme-elegant="on"] .qa-c-btn.primary{text-shadow:0 1px 2px rgba(10,14,38,.35)}
-html[data-theme-elegant="on"] #qa-upd.d button{background:linear-gradient(135deg,#f080b8,#6f9cff)}
-html[data-theme-elegant="on"] #qa-upd.d .t::before{background:#f080b8}
-html[data-theme-elegant="on"] .big-quote-section.is-red .bq-text em{color:var(--eink)}
-@media (prefers-reduced-motion:reduce){html[data-theme-elegant="on"] .eyebrow-dot,html[data-theme-elegant="on"] .nav-badge svg{animation:none !important}}
-</style>
-<style id="elegant-rose-fix">
-/* Elegant ON (dark): the rose is the "tapped" button. Beats the generic pressed-state rules that painted it
-   black with a white fill, which erased the petal outlines and left a blob. */
-html[data-theme-elegant="on"]:not(#qa-r1):not(#qa-r2):not(#qa-r3):not(#qa-r4):not(#qa-r5):not(#qa-r6):not(#qa-r7):not(#qa-r8):not(#qa-r9):not(#qa-r10) #elegantbtn,
-html[data-theme-elegant="on"]:not(#qa-r1):not(#qa-r2):not(#qa-r3):not(#qa-r4):not(#qa-r5):not(#qa-r6):not(#qa-r7):not(#qa-r8):not(#qa-r9):not(#qa-r10) #elegantbtn:hover,
-html[data-theme-elegant="on"]:not(#qa-r1):not(#qa-r2):not(#qa-r3):not(#qa-r4):not(#qa-r5):not(#qa-r6):not(#qa-r7):not(#qa-r8):not(#qa-r9):not(#qa-r10) #elegantbtn[aria-pressed="true"]{
-  background:linear-gradient(135deg,#f080b8 0%,#6f9cff 100%) !important;
-  color:#fff !important;
-  border:1px solid transparent !important;
-  box-shadow:inset 0 0 0 2px rgba(255,255,255,.92),0 0 14px rgba(240,128,184,.7),0 0 4px rgba(111,156,255,.6) !important;
-  filter:none !important;
-}
-html[data-theme-elegant="on"]:not(#qa-r1):not(#qa-r2):not(#qa-r3):not(#qa-r4):not(#qa-r5):not(#qa-r6):not(#qa-r7):not(#qa-r8):not(#qa-r9):not(#qa-r10) #elegantbtn:hover{filter:brightness(1.08) !important}
-html[data-theme-elegant="on"]:not(#qa-r1):not(#qa-r2):not(#qa-r3):not(#qa-r4):not(#qa-r5):not(#qa-r6):not(#qa-r7):not(#qa-r8):not(#qa-r9):not(#qa-r10) #elegantbtn svg{opacity:1 !important;filter:drop-shadow(0 0 1px rgba(80,20,70,.55)) !important}
-html[data-theme-elegant="on"]:not(#qa-r1):not(#qa-r2):not(#qa-r3):not(#qa-r4):not(#qa-r5):not(#qa-r6):not(#qa-r7):not(#qa-r8):not(#qa-r9):not(#qa-r10) #elegantbtn svg rect{fill:#fff !important}
-html[data-theme-elegant="on"]:not(#qa-r1):not(#qa-r2):not(#qa-r3):not(#qa-r4):not(#qa-r5):not(#qa-r6):not(#qa-r7):not(#qa-r8):not(#qa-r9):not(#qa-r10) #elegantbtn svg mask g{fill:#fff !important;stroke:#000 !important}
-html[data-theme-elegant="on"]:not(#qa-r1):not(#qa-r2):not(#qa-r3):not(#qa-r4):not(#qa-r5):not(#qa-r6):not(#qa-r7):not(#qa-r8):not(#qa-r9):not(#qa-r10) #elegantbtn svg mask :is(g,path){fill:#fff !important;stroke:#000 !important;stroke-opacity:1 !important;fill-opacity:1 !important}
-html[data-theme-elegant="on"]:not(#qa-r1):not(#qa-r2):not(#qa-r3):not(#qa-r4):not(#qa-r5):not(#qa-r6):not(#qa-r7):not(#qa-r8):not(#qa-r9):not(#qa-r10) #elegantbtn svg rect{fill:#fff !important;stroke:none !important}
-</style>
-<style id="elegant-lang-tapped">
-/* Elegant ON: language button looks tapped (gradient + white ring + glow) while its menu is open or pressed */
-html[data-theme-elegant="on"]:not(#qa-l1):not(#qa-l2):not(#qa-l3):not(#qa-l4):not(#qa-l5) .qa-langbtn:is([aria-expanded="true"],:active),
-html[data-theme-elegant="on"]:not(#qa-l1):not(#qa-l2):not(#qa-l3):not(#qa-l4):not(#qa-l5) .qa-lang:is([aria-expanded="true"],:active){
-  background:linear-gradient(135deg,#f080b8 0%,#6f9cff 100%) !important;color:#fff !important;border-color:transparent !important;
-  box-shadow:inset 0 0 0 2px rgba(255,255,255,.92),0 0 14px rgba(240,128,184,.7),0 0 4px rgba(111,156,255,.55) !important;
-  outline:none !important;background-image:linear-gradient(135deg,#f080b8 0%,#6f9cff 100%) !important;}
-html[data-theme-elegant="on"]:not(#qa-l1):not(#qa-l2):not(#qa-l3):not(#qa-l4):not(#qa-l5) .qa-langbtn:is([aria-expanded="true"]) svg,
-html[data-theme-elegant="on"]:not(#qa-l1):not(#qa-l2):not(#qa-l3):not(#qa-l4):not(#qa-l5) .qa-lang:is([aria-expanded="true"]) svg{color:#fff !important;stroke:#fff !important}
-</style>
 <script id="elegant-gallery-dark">
 /* ELEGANT GALLERY (dark): while the Elegant look is on, the gallery shows the dark-Elegant mockups (images/quantum-atom-simulator-*-elegant-dark.jpg)
    plus two extra laptop+phone slots; switching it off restores the standard images. Mirrors the light page's Elegant gallery. Luxury keeps its own swap. */
@@ -33459,38 +33514,14 @@ html[data-theme-elegant="on"]:not(#qa-l1):not(#qa-l2):not(#qa-l3):not(#qa-l4):no
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init);else init();
 })();
 </script>
-<style id="elegant-gallery-dark-css">.qa-gal figure.qa-gal-eleg{display:none}html[data-theme-elegant="on"] .qa-gal figure.qa-gal-eleg{display:flex}</style>
 <script id="qa-eg-release">window.__qaEgRelease&&window.__qaEgRelease();</script>
-<style id="qa-logo-theme">
-/* Tapping Elegant: no orange flash on the button ring. Colour/border changes apply instantly (no .15s fade through orange); only the soft pink ring fades in. */
-html[data-theme-elegant="on"] :is(.theme-toggle-btn,.nav-hamburger,.qa-lang,.qa-langbtn,#elegantbtn){transition:box-shadow .15s ease,transform .15s ease !important;border-color:transparent !important}
-/* Physicist AI badge: same per-theme look as the simulator's Physicist AI orb
-   Glass = glowing gradient + halo | Flat = solid colour, no glow | Luxury = luxury button gradient | Elegant = pink-to-blue */
-.qa-ai-badge{background:linear-gradient(135deg,var(--ember,#ff5b14) 0%,#ff7a1a 100%);box-shadow:0 0 0 7px rgba(255,91,20,.10),0 10px 30px rgba(255,91,20,.40)}
-html[data-glass="off"] .qa-ai-badge{background:var(--ember,#ff5b14);box-shadow:none}
-html[data-lux="on"]:not(#lx-a):not(#lx-b) .qa-ai-badge{background:var(--lx-btn,linear-gradient(180deg,#ff7d33 0%,#ff5e14 100%));box-shadow:var(--lx-glow,0 0 0 1px rgba(255,106,26,.35),0 6px 22px rgba(255,106,26,.32))}
-html[data-theme-elegant="on"] .qa-ai-badge{background:linear-gradient(135deg,#f080b8 0%,#6f9cff 100%);box-shadow:0 0 0 7px rgba(240,128,184,.10),0 10px 30px rgba(240,128,184,.40)}
-html[data-theme-elegant="on"][data-glass="off"] .qa-ai-badge{background:#f080b8;box-shadow:none}
-/* Every Physicist AI logo (nav, call-to-action, footer) follows the active theme, like the simulator's top-bar logo.
-   Flat and Luxury: no glow, no animation. */
-html[data-glass="off"] svg[viewBox="0 0 90 90"],
-html[data-lux="on"]:not(#lx-a):not(#lx-b) svg[viewBox="0 0 90 90"]{animation:none !important;filter:none !important}
-html[data-lux="on"]:not(#lx-a):not(#lx-b) .nav-badge,
-html[data-lux="on"]:not(#lx-a):not(#lx-b) .nav-badge svg{width:30px !important;height:30px !important}
-/* Elegant: footer and CTA logos use the pink-to-blue glow instead of the orange one */
-html[data-theme-elegant="on"] svg[viewBox="0 0 90 90"][style*="plasma-outer-glow"]{animation-name:plasma-e !important}
-@media (prefers-reduced-motion:reduce){html[data-theme-elegant="on"] svg[viewBox="0 0 90 90"]{animation:none !important}}
-</style>
-<style id="qa-i18n-fit">
-/* longer words in other languages: the hero, headings and menu bar must fit a phone */
-@media (max-width:640px){
-html:not([lang="en"]):not(#u1):not(#u2) .hero-title{font-size:clamp(38px,14.6vw,64px) !important;overflow-wrap:break-word}
-html:not(#u1):not(#u2) .hero-copy{min-width:0 !important;max-width:100% !important}
-html:not(#u1):not(#u2) .hero-eyebrow{white-space:normal !important;max-width:100%;line-height:1.45}
-html:not(#u1):not(#u2) :is(.section-title,h2,h3,.feat-title,.step-title,.orb-type,.tl-title){min-width:0;max-width:100%;overflow-wrap:break-word;hyphens:auto;-webkit-hyphens:auto}
-html:not([lang="en"]):not(#u1):not(#u2) .section-title{font-size:clamp(28px,8.8vw,46px) !important}
-html:not(#u1):not(#u2) :is(.btn-primary,.btn-secondary){white-space:normal !important;text-align:center;max-width:100%}
-}
-</style>
+<script id="qa-ui-js">
+(function(){ var n=document.querySelector('nav'), L=n&&n.querySelector('.nav-links'); if(!L) return; var q=0;
+  // the links that do not fit next to the buttons are left to the menu button, which lists all of them
+  function fit(){ n.classList.remove('z-more'); var M=document.getElementById('mobile-menu'), hb=document.getElementById('nav-hamburger'), nat=hb&&hb.offsetWidth>0; if(M) M.classList.toggle('z-desk',!nat); var a=[].slice.call(L.querySelectorAll('.nav-link')); a.forEach(function(e){ e.classList.remove('z-over'); }); if(!L.offsetWidth) return; var c=getComputedStyle(n), lim=n.getBoundingClientRect(), over=function(){ var r=0,l=1e9; [].forEach.call(n.querySelectorAll('a,button'),function(e){ if(!e.offsetWidth) return; var b=e.getBoundingClientRect(); r=Math.max(r,b.right); l=Math.min(l,b.left); }); return r>lim.right-Math.min(16,parseFloat(c.paddingRight)||16)+1||l<lim.left; }; if(over()) n.classList.add('z-more'); for(var i=a.length-1;i>=0&&over();i--) a[i].classList.add('z-over'); if(L.querySelectorAll('.nav-link:not(.z-over)').length<3) a.forEach(function(e){ e.classList.add('z-over'); }); }
+  window.QA_LFIT=fit;
+  function later(){ cancelAnimationFrame(q); q=requestAnimationFrame(fit); } fit(); addEventListener('resize',later); addEventListener('load',later); setTimeout(fit,600); setTimeout(fit,2000); if(document.fonts&&document.fonts.ready) document.fonts.ready.then(fit); new MutationObserver(function(){ setTimeout(fit,80); }).observe(document.documentElement,{attributes:true,attributeFilter:['lang','data-qa-lang','data-lux','data-glass','data-theme-elegant']}); addEventListener('qa:langchange',function(){ setTimeout(fit,60); }); })();
+</script>
+<script id="qa-show">(function(){function go(){try{window.QA_LFIT&&QA_LFIT()}catch(e){}requestAnimationFrame(function(){document.documentElement.classList.add("qa-ready")});setTimeout(function(){document.documentElement.classList.add("qa-ready")},120);setTimeout(function(){document.documentElement.classList.add("qa-done")},700)}if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",function(){setTimeout(go,0)});else go()})();</script>
 </body>
 </html>

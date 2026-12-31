@@ -417,6 +417,13 @@ Type the name or formula of **anything** and the simulator resolves it into real
 - **Metal complexes (offline):** about 70 ligands, each defined as a SMILES recipe and fitted rigidly onto the metal's sites — `[Fe(CN)6]4-`, `K4[Fe(CN)6]`, `Ni(CO)4`, `[RhCl(PPh3)3]`, `[Cu(acac)2]`, `[Co(edta)]-`, `[Fe(phen)3]2+`, `[Ru(terpy)2]2+`, `[Ni(dppe)Cl2]`, ring ligands such as `CpFe(CO)2Cl`, `Cp2TiCl2`, `[Cr(C6H6)2]`. The oxidation state decides the shape (d8 Ni/Pd/Pt/Au are square planar, Ni(CO)4 is tetrahedral), and `cis-`/`trans-`/`fac-`/`mer-` choose the isomer.
 - **Aromatic rings:** every ring is tested with Hückel's 4n + 2 rule, including fused systems, ions, metal complexes and macrocycles (porphyrins, [18]annulene). The π cloud follows the real path from atom to atom and has its own colour in normal and 99 % Accurate mode.
 - **Giant structures (offline):** carbon and boron nitride nanotubes of any (n,m), single-, double- and triple-walled (`(10,0) nanotube 3 nm`), graphene sheets and ribbons (`graphene 12x10`), hexagonal boron nitride, nanodiamond, and about 45 polymers (`polystyrene 40`, `nylon-6,6`, `Kevlar`, `cellulose`, `polythiophene` ...). Any other polymer works from its repeat unit: `poly(CC(Cl)) x30`. Without a number, the size is chosen for your device.
+- **Crystals (offline):** 54 built-in materials (`silicon crystal`, `salt crystal`, `perovskite`, `quartz`, `MoS2`, `YBCO`, `LiCoO2`, `gold (111) surface`, `NaCl crystal 3x3x3`), or your own **CIF / POSCAR** file. The panel shows the space group, unit cell and density, and lets you repeat the cell, strain it, cut any (hkl) surface, remove or replace a tapped atom, dope by percentage, and export CIF or POSCAR. The geometry is built from measured lattice constants; strained, doped and cut structures keep ideal positions until you relax them. The space-group finder is embedded in the page.
+- **Band structure and band gap (offline):** open a crystal and press *Band gap & bands*. The app runs plane-wave density functional theory (LDA, GTH pseudopotentials) in WebAssembly on the device's own cores and draws the bands, the density of states and the gap, for the plain, strained, doped or cut crystal. LDA makes gaps too small, so the panel also gives a corrected estimate with its typical error, fitted to 28 measured materials, next to the measured value where one is stored. Not included: magnetism and spin–orbit coupling. The engine is embedded in the page.
+- **Relaxing with AI forces (offline):** *Relax atoms* moves every atom to where the forces on it vanish, *Relax atoms + cell* also lets the cell find its size, and *Bulk modulus* measures the resistance to pressure. The forces come from the CHGNet neural network (r²SCAN version, elements up to plutonium), run by this project's own WebAssembly code, which matches the reference program to about 0.0001 eV/Å before the weights are packed and 0.01 eV/Å after. Against the measured crystals in the library, cell lengths are typically within 0.5% and the bulk modulus within about 15%. The network is too soft in shear and underestimates vacancy energies, so the app does not report those. The relaxed crystal goes straight into the band-structure panel.
+- **Design engine (offline):** DFT lab → *Design*. Say which band gap you need, whether it must be direct, which elements to use or avoid and how stiff it should be. The list comes from 184 materials calculated with the app's own engines (CHGNet for the structure, formation energy and bulk modulus, plane-wave LDA for the gap), ranked by the chance that the real gap lies in your range, error bars included. *Search for new ones on this device* lets a Gaussian-process model propose further compounds, calculates them and learns from each result. Not checked: whether a compound splits into other compounds, or can be made.
+- **Accuracy tables:** DFT lab → *Accuracy* compares calculated and measured band gaps, cell sizes, bulk moduli and formation energies, with the typical error of each, and reruns any of them on your device.
+- **Your own computer, cloud or supercomputer (optional):** DFT lab → *Cloud & quantum* → *Download the connector*. It is one Python file that runs on a machine of yours and gives the app GPAW calculations (PBE, HSE06, magnetism, spin–orbit coupling), larger relaxations, MPI with `--launch` and Slurm with `--slurm`. The app reaches it with an address and a key that you type in. Remote machines need an SSH tunnel or HTTPS. Some browsers (Safari) block a web page from reaching a program on the same computer; Chrome, Edge and Firefox ask for permission or allow it.
+- **Quantum computer (experimental):** through the connector, one electron pair of a small molecule runs on two qubits: exact simulator, simulated noisy chip, or a real IBM chip with your own IBM account.
 - **Device manager:** the default detail follows the device (five profiles, from weak phones to strong desktops), and the frame rate is watched while a big molecule is on screen. The Point count slider goes above the default whenever you want. `?device=low` in the address shows the weak-phone profile.
 - **SMILES (offline):** any SMILES string builds without internet — aromatic rings, charges, `@`/`@@` stereocentres and `/` `\` cis/trans included. Online, PubChem's measured 3D is used when it has the molecule.
 - **Rings and cages (offline):** P₄, As₄, S₆, S₈, Se₈, P₄O₆, P₄O₁₀, P₄S₁₀, C₆₀ (truncated icosahedron with the measured 1.40 / 1.45 Å bonds; its 20 π rings follow the curved surface), diborane with its bridging hydrogens, and metallocenes such as ferrocene.
@@ -1116,6 +1123,10 @@ Quantum-Atom/
 The goal is bigger than a viewer: **a complete virtual physics and chemistry lab in one browser tab**, where everything you can do with an atom, a molecule or a nucleus you can do here, computed rather than drawn. This list is kept up to date as features ship.
 
 **Recently shipped**
+- ✅ **Design engine**, **accuracy tables**, and a **connector** for your own PC, cloud, supercomputer and an experimental quantum-chip run
+- ✅ **AI forces**: relaxed atoms, cells and surfaces, and the bulk modulus, on the device
+- ✅ **Crystal DFT**: band structures, density of states and band gaps computed on the device, with a corrected gap estimate and CSV export
+- ✅ **Crystal engine**: 54 materials, CIF / POSCAR import and export, space groups, supercells, surfaces, strain, vacancies and doping
 - ✅ **Orbital Lab**: any n, ℓ, m and Z as a 3D probability cloud, up to 600,000 points
 - ✅ **Spherical Harmonic Lab**: Yₗᵐ up to ℓ = 20, superposition, live equations, four forms, five palettes
 - ✅ **Spherical Harmonic mode**, with liquid-style **Reaction** and **Annihilation** engines
@@ -1131,6 +1142,7 @@ The goal is bigger than a viewer: **a complete virtual physics and chemistry lab
 - ✅ **13 languages**, switchable instantly
 
 **Next**
+- Materials design: stability against all competing compounds (convex hull), more structure types, phonons
 - Spectrum: correlation for the d levels of the heavy alkali atoms
 - Electron spin visualization in 3D (today spin appears in the orbital box diagrams)
 - High-resolution screenshot export of the 3D scene
@@ -1246,6 +1258,8 @@ Want to use it commercially, host it elsewhere, or build on it? **Ask first, and
 
 **Created by Md. Shaikhul Hadis Nazat** (GitHub: [nazat02](https://github.com/nazat02)).
 
+Space groups are found with [moyo](https://github.com/spglib/moyo) (© Kohei Shinohara and contributors, MIT or Apache-2.0), which is embedded in the simulators. Forces use the network weights of [CHGNet](https://github.com/CederGroupHub/chgnet) (B. Deng et al., *Nature Machine Intelligence* 5, 1031, 2023; © The Regents of the University of California, modified BSD licence, included in the page source). The crystal DFT engine is this project's own code; its pseudopotential parameters are those of Goedecker, Teter and Hutter (1996), Hartwigsen, Goedecker and Hutter (1998) and Krack (2005).
+
 See the `LICENSE` file for the full terms.
 
 ---
@@ -1263,3 +1277,6 @@ See the `LICENSE` file for the full terms.
 <sub>**Keywords:** orbital lab · n l m orbital visualizer · spherical harmonics visualizer · Y lm 3D · spherical harmonic superposition · de Broglie wave visualization · electron phase arg psi · helmet orbital · 4f orbital 3D · complete quantum atom simulator · all-in-one atom simulator · Physicist AI · AI physicist · AI physics tutor · pseudoscience debunker · AI chemistry assistant · AI atom explainer · interactive 2D 3D plots · Ollama · LM Studio · atom simulator · 3D atom model · electron orbital viewer · atomic orbitals 3D · quantum mechanics visualization · electron cloud · probability density · s p d f orbitals · periodic table 3D · all 118 elements · molecule viewer · VSEPR shapes · molecular geometry · chemical bonding · sigma pi bonds · chemical reaction animation · reaction mechanism · benzene · DNA double helix · antimatter · matter–antimatter annihilation · nucleus explorer · quarks and gluons · pion exchange · hypothetical elements · island of stability · periodic trends · lanthanide contraction · free chemistry tool · browser-based · WebGL · three.js · chemistry education · physics education · STEM</sub>
 
 </div>
+
+## Spacing and overlap fixes
+The colours, buttons and fonts of every look are unchanged. A small embedded layer (`qa-ui`, `qa-ui-js`) fixes spacing, overlap and clipping. Tools that do not fit in the top bar move to the "..." menu. A panel that has just opened ignores taps for about a third of a second.
